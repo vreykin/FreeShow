@@ -239,6 +239,8 @@
         "inputs": "Inputs",
         "outputs": "Outputs",
         "channels": "Channels",
+        "multi_channel": "Multi-channel routing",
+        "reset_routing": "Reset audio routing",
         "playlists": "Playlists",
         "playlist_settings": "Playlist settings",
         "open_audio_folder": "Open related audio folder",
@@ -320,7 +322,6 @@
         "media": "No media in show",
         "layout": "No arrangement selected",
         "layouts": "No arrangements",
-        "player": "No videos",
         "groups": "No groups",
         "events": "No events",
         "text": "Type something",
@@ -431,7 +432,6 @@
         "calendar": "Calendar",
         "functions": "Functions",
         "actions": "Actions",
-        "player": "Player",
         "live": "Live",
         "timers": "Timers",
         "variables": "Variables",
@@ -531,7 +531,7 @@
         "create_collection": "Create collection",
         "scripture_show": "Scripture show options",
         "import_calendar": "Import calendar",
-        "player": "Player",
+        "create_online": "Online",
         "edit_event": "Edit event",
         "edit_chart": "Edit chart",
         "about": "About",
@@ -656,6 +656,7 @@
     "show": {
         "name": "Name",
         "category": "Category",
+        "arrangement": "Arrangement",
         "new_arrangement": "New arrangement",
         "new_layout": "New layout",
         "grid": "Grid view",
@@ -691,7 +692,8 @@
         "specific_outputs": "Specific outputs",
         "toggle_private": "Private",
         "view_private": "Show private",
-        "unlink_pco": "Unlink from Planning Center",
+        "link_provider": "Link to another show",
+        "unlink_provider": "Unlink from content provider",
         "import": "Import",
         "export": "Export",
         "save_to_file": "Save to file",
@@ -923,7 +925,9 @@
         "activate_show_opened": "Activate when show is opened",
         "activate_show_start": "Activate when show starts displaying",
         "activate_audio_playlist_ended": "Activate when audio playlist has ended",
+        "activate_on_hid_input": "Activate on HID input",
         "mark_played": "Mark as played",
+        "mark_not_played": "Mark as not played",
         "unmark_all_as_played": "Reset all mark as played"
     },
     "conditions": {
@@ -1109,6 +1113,7 @@
         "uppercase": "Uppercase",
         "lowercase": "Lowercase",
         "capitalize": "Capitalize",
+        "capitalize_each_word": "Capitalize each word",
         "align": "Align",
         "_title_left": "Align left",
         "_title_center": "Align center",
@@ -1306,6 +1311,10 @@
         "tip_velocity": "Set velocity to -1 to disable.",
         "tip_action": "To activate specific slides, right click any slide and choose the midi in action.",
         "tip_index_by_velocity": "Index is determined by the received velocity, starting at 0."
+    },
+    "hid": {
+        "data_bytes": "Data bytes",
+        "auto_values": "Update values on HID input"
     },
     "emitters": {
         "emitter": "Emitter",
@@ -1506,8 +1515,7 @@
         "no_video_decode": "Hardware video decoding is unavailable",
         "no_video_decode_info": "Videos are decoding on the CPU (high usage, choppy playback).",
         "va_driver_missing": "A video driver is missing. To fix, run this and restart:",
-        "update_drivers": "Installing or updating your graphics drivers may fix this.",
-        "disable_hint": "Disable hardware acceleration in Settings to hide this."
+        "update_drivers": "Installing or updating your graphics drivers may fix this."
     },
     "output": {
         "state_inactive": "Inactive",
@@ -1689,29 +1697,6 @@
         "maximum": "Maximum",
         "add_set": "Add set"
     },
-    "month": {
-        "1": "January",
-        "2": "February",
-        "3": "March",
-        "4": "April",
-        "5": "May",
-        "6": "June",
-        "7": "July",
-        "8": "August",
-        "9": "September",
-        "10": "October",
-        "11": "November",
-        "12": "December"
-    },
-    "weekday": {
-        "1": "Monday",
-        "2": "Tuesday",
-        "3": "Wednesday",
-        "4": "Thursday",
-        "5": "Friday",
-        "6": "Saturday",
-        "7": "Sunday"
-    },
     "interval": {
         "daily": "Daily",
         "weekly": "Weekly",
@@ -1782,6 +1767,8 @@
         "random_names": "Random names",
         "all_at_once": "All inputs at once",
         "max_time": "Max time per input",
+        "time_until_next": "Time until next",
+        "max_time_answer": "Max time per answer",
         "score_system": "Score system",
         "points": "Points"
     },

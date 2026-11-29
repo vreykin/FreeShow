@@ -8,7 +8,7 @@ import { startWirelessInputs } from "../components/drawer/live/wirelessInputs"
 import { getTimeFromInterval } from "../components/helpers/time"
 import { requestMain, requestMainMultiple, sendMain, sendMainMultiple } from "../IPC/main"
 import { cameraManager } from "../media/cameraManager"
-import { activePopup, activeProfile, alertMessage, cachePath, cloudSyncData, contentProviderData, currentWindow, dataPath, deviceId, driveKeys, isDev, loaded, loadedState, os, profiles, providerConnections, shows, special, version, windowState } from "../stores"
+import { activePopup, activeProfile, alertMessage, cachePath, cloudSyncData, contentProviderData, currentWindow, dataPath, deviceId, driveKeys, isDev, isOptimizedMode, loaded, loadedState, os, outputs, profiles, providerConnections, shows, special, version, windowState } from "../stores"
 import { startTracking } from "./analytics"
 import { setupCloudSync } from "./cloudSync"
 import { wait, waitUntilValueIsDefined } from "./common"
@@ -17,8 +17,10 @@ import { setLanguage } from "./language"
 import { storeSubscriber } from "./listeners"
 import { autoOpenLastUsedProfile, openProfileByName } from "./profile"
 import { receiveOUTPUTasOUTPUT, remoteListen, setupMainReceivers } from "./receivers"
-import { destroy, receive, send } from "./request"
+import { renderSignatureHook } from "./renderSignature"
+import { destroy, receive, send, setBeforeOutputSend } from "./request"
 import { save, startInstantSave, unsavedUpdater } from "./save"
+import { initImeGuards } from "./shortcuts"
 import { startSongLibraryOutbound } from "./songLibraryOutbound"
 
 let initialized = false
@@ -44,7 +46,8 @@ export async function startup() {
             if (type) loaded.set(true)
 
             if (type === "pdf") return
-            if (type === "output") {
+            // a media window takes the same data as an output
+            if (type === "output" || type === "media") {
                 startupOutput()
                 return
             }
@@ -62,6 +65,7 @@ export async function startup() {
 async function startupMain() {
     setLanguage("", true)
     setupMainReceivers()
+    initImeGuards()
     getMainData()
 
     await wait(50)
@@ -72,6 +76,8 @@ async function startupMain() {
     if (startupProfile) openProfileByName(startupProfile)
     else autoOpenLastUsedProfile()
 
+    // before storeSubscriber, so the signatures see every message
+    setBeforeOutputSend(renderSignatureHook)
     storeSubscriber()
     startSongLibraryOutbound()
     remoteListen()
@@ -122,9 +128,18 @@ function windowFocusListener() {
     updateFocus()
 }
 
+let performanceMode = false
 async function checkRamUsage() {
     const ram = await requestMain(Main.CHECK_RAM_USAGE)
-    if (ram && (ram.performanceMode ? ram.performanceMode !== get(special).optimizedMode : get(special).optimizedMode)) special.set({ ...get(special), optimizedMode: ram.performanceMode })
+    performanceMode = ram?.performanceMode ?? performanceMode
+    checkOptimizedMode()
+}
+
+export function checkOptimizedMode() {
+    let shouldBeEnabled = get(special).optimizedMode
+    if (performanceMode) shouldBeEnabled = true
+    if (Object.values(get(outputs) || {}).some((o) => !!o?.rtmpData?.streaming || !!o?.webrtcData?.streaming)) shouldBeEnabled = true
+    isOptimizedMode.set(shouldBeEnabled)
 }
 
 function autoBackup() {
@@ -156,7 +171,7 @@ export async function contentProviderSync(startup = false, remainingOnly = false
     }
 
     const providers = [
-        { providerId: "planningcenter" as ContentProviderId, scope: "services", data: get(contentProviderData).planningcenter?.syncFolderIds || [], autoSync: get(contentProviderData).planningcenter?.autoSync !== false },
+        { providerId: "planningcenter" as ContentProviderId, scope: "services", data: { syncFolderIds: get(contentProviderData).planningcenter?.syncFolderIds || [], songOrigin: get(contentProviderData).planningcenter?.songOrigin || "" }, autoSync: get(contentProviderData).planningcenter?.autoSync !== false },
         { providerId: "churchApps" as ContentProviderId, scope: "plans", data: { shows: get(shows), categories: get(contentProviderData).churchApps?.syncCategories || [] } },
         { providerId: "amazinglife" as ContentProviderId, scope: "openid profile email" },
         { providerId: "onstage" as ContentProviderId, scope: "presenter", data: get(contentProviderData).onstage || {}, autoSync: get(contentProviderData).onstage?.autoSync !== false }

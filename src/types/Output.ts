@@ -48,6 +48,8 @@ export interface RtmpDestination {
     url: string
     key: string
     enabled: boolean
+    /** url is a file path: the encoded stream is recorded there instead of being sent */
+    file?: boolean
 }
 export interface RtmpData {
     streaming?: boolean
@@ -67,6 +69,10 @@ export interface RtmpStatus {
      * destination that keeps dropping and reconnecting reads as healthy from `state` alone.
      */
     [destinationId: string]: { state: RtmpDestinationState; error?: string; restarts?: number; lastIssue?: string }
+}
+export interface StreamStats {
+    fps: number
+    bitrate: number
 }
 
 export interface OutData {

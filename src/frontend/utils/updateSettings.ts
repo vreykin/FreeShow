@@ -33,6 +33,7 @@ import {
     categories,
     cloudSyncData,
     contentProviderData,
+    providerItemLinks,
     customFonts,
     customMetadata,
     customizedIcons,
@@ -255,7 +256,14 @@ function convertTriggersToActions(data: any) {
 
 export function restartOutputs(specificId = "") {
     const allOutputs = keysToID(get(outputs))
-    const outputIds = specificId ? [specificId] : allOutputs.filter((a) => a.enabled).map(({ id }) => id)
+    // offscreen outputs first, so a displayed output can join their render regardless of settings order
+    const rendersOffscreen = (o: Output) => !!(o.ndi || o.omt || o.webrtc || o.rtmp || o.blackmagic || o.invisible)
+    const outputIds = specificId
+        ? [specificId]
+        : allOutputs
+              .filter((a) => a.enabled)
+              .sort((a, b) => Number(rendersOffscreen(b)) - Number(rendersOffscreen(a)))
+              .map(({ id }) => id)
 
     outputIds.forEach((id: string) => {
         const output: Output = get(outputs)[id]
@@ -484,6 +492,7 @@ const updateList: { [key in SaveListSettings | SaveListSyncedSettings]: any } = 
         if (v?.length > 1) contentProviderData.set({ ...get(contentProviderData), churchApps: { syncCategories: v } })
     },
     contentProviderData: (v: any) => contentProviderData.set(v),
+    providerItemLinks: (v: any) => providerItemLinks.set(v || {}),
     obsData: (v: any) => obsData.set(v),
     songLibrarySync: (v: any) => {
         // SGC Songs is on by default (only an explicit "off" turns it off), pointed at the NAS -

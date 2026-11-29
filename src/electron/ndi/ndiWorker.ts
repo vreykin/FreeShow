@@ -1,4 +1,4 @@
-import { loadOsrCapture, runSenderWorker, frameTimestamp, type FrameSize, type SenderAdapter, type VideoFrameOpts } from "../capture/senderWorker"
+import { loadOsrCapture, frameTimestamp, type FrameSize, type SenderAdapter, type VideoFrameOpts } from "../capture/senderWorker"
 
 // NDI adapter for the shared sender engine (../capture/senderWorker): everything grandiose-specific.
 //
@@ -96,11 +96,12 @@ function bgraToUyva(bgra: Buffer, width: number, height: number): Buffer {
     return out
 }
 
-const ndiAdapter: SenderAdapter = {
+export const ndiAdapter: SenderAdapter = {
     tag: "ndi",
     label: "NDI",
     load: loadGrandiose,
     describe: (msg) => (msg.groups ? `; In group: ${msg.groups}` : ""),
+    recreateDelayMs: 500,
 
     async create(grandiose: any, _id: string, msg: any) {
         /* eslint @typescript-eslint/await-thenable: 0 */
@@ -108,8 +109,20 @@ const ndiAdapter: SenderAdapter = {
         if (!sender) return null
         return { sender, sendFrame: (frame: any) => sender.video(frame), sendAudio: (frame: any) => sender.audio(frame), tsKey: "timecode" }
     },
-    connections: (sender: any) => sender?.connections?.() || 0,
-    destroy: (sender: any) => sender.destroy(),
+    connections: (sender: any) => {
+        try {
+            return sender?.connections?.() || 0
+        } catch {
+            return 0
+        }
+    },
+    destroy: (sender: any) => {
+        try {
+            sender?.destroy?.()
+        } catch {
+            // sender already destroyed
+        }
+    },
 
     // NDI's wire format is UYVY 4:2:2, so sending it directly skips the SDK's own conversion: a frame
     // osr-capture converted on the GPU (format 1/2) goes as it is, BGRA is converted here
@@ -150,5 +163,3 @@ const ndiAdapter: SenderAdapter = {
         }
     }
 }
-
-runSenderWorker(ndiAdapter)

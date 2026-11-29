@@ -45,6 +45,7 @@
     } from "../../stores"
     import { translateText } from "../../utils/language"
     import { closeContextMenu } from "../../utils/shortcuts"
+    import { isOutputRecording } from "../drawer/live/recorder"
     import { keysToID } from "../helpers/array"
     import Icon from "../helpers/Icon.svelte"
     import { getExtension, getMediaType } from "../helpers/media"
@@ -373,14 +374,11 @@
             if ($forceClock) enabled = true
         },
         recording: () => {
-            if ($activeRecording) {
-                menu.label = "actions.stop_recording"
-                menu.icon = "stop"
-                // enabled = true
-            } else {
-                menu.label = "actions.start_recording"
-                menu.icon = "record"
-            }
+            const previewElem = contextElem?.closest?.(".outputPreview") as HTMLElement | null
+            const outputId = (previewElem && $outputs[previewElem.id] ? previewElem.id : "") || (contextElem?.id && $outputs[contextElem.id] ? contextElem.id : "")
+            const isRec = outputId ? !!$activeRecording?.outputs?.[outputId] : isOutputRecording()
+            menu.label = isRec ? "actions.stop_recording" : "actions.start_recording"
+            menu.icon = isRec ? "stop" : "record"
         },
         mark_played: () => {
             const projectId = $activeProject

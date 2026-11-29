@@ -23,6 +23,7 @@ type PCORequestData = {
     scope: PCOScopes
     endpoint: string
     params?: Record<string, string>
+    allPages?: boolean // a list endpoint returns 25 records per page: follow the pages
 }
 
 type SongSection = {
@@ -106,7 +107,7 @@ function parseChordChartIntoSections(chordChart: string): SongSection[] {
 
         // Detect section headers (VERSE, CHORUS, BRIDGE, etc.)
         // Order matters: longer patterns first (PRECORO before PRE, INSTRUMENTAL before INTRO, VERSE before VERS)
-        const sectionMatch = trimmed.match(/^\[?(POST-CHORUS|POSTCHORUS|POST-CORO|POSTCORO|PRE-CHORUS|PRECHORUS|PRE-CORO|PRECORO|INSTRUMENTAL|ESTRIBILLO|BREAKDOWN|TURNAROUND|INTERLUDE|REFRENG|REFRAIN|ENDING|PUENTE|CHORUS|VERSE|VERSO|BRIDGE|INTRO|OUTRO|FINAL|BREAK|SOLO|HOOK|VAMP|POST|VERS|CORO|PRE|TAG)(\s*\d+)?\]?(?:\s|$)/i)
+        const sectionMatch = trimmed.match(/^\[?(POST-CHORUS|POSTCHORUS|POST-CORO|POSTCORO|PRE-CHORUS|PRECHORUS|PRE-CORO|PRECORO|INSTRUMENTAL|ESTRIBILLO|BREAKDOWN|TURNAROUND|INTERLUDE|REFRENG|REFRAIN|ENDING|PUENTE|CHORUS|VERSE|VERSO|BRIDGE|INTRO|OUTRO|FINAL|BREAK|HOOK|VAMP|POST|VERS|CORO|PRE|TAG)(\s*\d+)?\]?(?:\s|$)/i)
         if (sectionMatch) {
             // Save previous section if exists (including sections with only chords)
             if (currentSectionLabel) {
@@ -175,6 +176,7 @@ interface Plan {
         title: string
         sort_date: string
         created_at: string
+        updated_at: string
         items_count: number
     }
 }
@@ -243,6 +245,12 @@ export async function pcoRequest(data: PCORequestData, attempt = 0): Promise<any
             // Convert to array for consistent handling
             if (!Array.isArray(resultData)) resultData = [resultData]
 
+            const nextOffset = data.allPages ? result.meta?.next?.offset : undefined
+            if (nextOffset !== undefined) {
+                pcoRequest({ ...data, params: { ...(data.params || {}), offset: String(nextOffset) } }).then((rest) => resolve(rest ? [...resultData, ...rest] : resultData))
+                return
+            }
+
             resolve(resultData)
         })
 
@@ -267,7 +275,7 @@ export async function pcoRequest(data: PCORequestData, attempt = 0): Promise<any
 const ONE_WEEK_MS = 604800000
 
 async function buildPcoTree(includePlans: boolean): Promise<PCOFolderTreeNode[]> {
-    const rawFolders = await pcoRequest({ scope: "services", endpoint: "folders" })
+    const rawFolders = await pcoRequest({ scope: "services", endpoint: "folders", allPages: true })
     const folderMap = new Map<string, PCOFolderTreeNode>()
     const rootNodes: PCOFolderTreeNode[] = []
 
@@ -286,7 +294,7 @@ async function buildPcoTree(includePlans: boolean): Promise<PCOFolderTreeNode[]>
     if (rawFolders?.length) {
         await Promise.all(
             rawFolders.map(async (f: PCOFolder) => {
-                const stList = await pcoRequest({ scope: "services", endpoint: `folders/${f.id}/service_types` })
+                const stList = await pcoRequest({ scope: "services", endpoint: `folders/${f.id}/service_types`, allPages: true })
                 if (!stList) return
                 await Promise.all(
                     stList.map(async (st: ServiceType) => {
@@ -300,7 +308,7 @@ async function buildPcoTree(includePlans: boolean): Promise<PCOFolderTreeNode[]>
         )
     }
 
-    const allServiceTypes = await pcoRequest({ scope: "services", endpoint: "service_types" })
+    const allServiceTypes = await pcoRequest({ scope: "services", endpoint: "service_types", allPages: true })
     if (allServiceTypes) {
         await Promise.all(
             allServiceTypes.map(async (st: ServiceType) => {
@@ -351,8 +359,21 @@ export async function pcoLoadSinglePlan(serviceTypeId: string, planId: string): 
         categoryName: "Planning Center",
         shows: result.shows,
         projects: [result.project],
-        pcoPlans: [{ planId: plan.id, serviceTypeId, name: result.project.name, date: plan.attributes.sort_date }]
+        pcoPlans: [{ planId: plan.id, serviceTypeId, name: result.project.name, date: plan.attributes.sort_date, updatedAt: plan.attributes.updated_at, itemsCount: plan.attributes.items_count }]
     })
+}
+
+export async function pcoCheckPlans(plans: { serviceTypeId: string; planId: string }[]): Promise<{ planId: string; updatedAt: string; itemsCount: number; missing?: boolean }[]> {
+    if (!plans?.length) return []
+
+    return Promise.all(
+        plans.map(async ({ serviceTypeId, planId }) => {
+            const planList = await pcoRequest({ scope: "services", endpoint: `service_types/${serviceTypeId}/plans/${planId}` })
+            const plan = planList?.[0]
+            if (!plan?.id) return { planId, updatedAt: "", itemsCount: 0, missing: true }
+            return { planId, updatedAt: plan.attributes.updated_at || "", itemsCount: plan.attributes.items_count ?? 0 }
+        })
+    )
 }
 
 function expandFolderIds(allFolders: PCOFolder[], syncFolderIds: string[]): string[] {
@@ -373,16 +394,16 @@ function expandFolderIds(allFolders: PCOFolder[], syncFolderIds: string[]): stri
 
 async function getServiceTypesForFolders(rawFolders: PCOFolder[], syncFolderIds: string[]): Promise<ServiceType[]> {
     const expandedIds = expandFolderIds(rawFolders, syncFolderIds)
-    const results = await Promise.all(expandedIds.map((id) => pcoRequest({ scope: "services", endpoint: `folders/${id}/service_types` })))
+    const results = await Promise.all(expandedIds.map((id) => pcoRequest({ scope: "services", endpoint: `folders/${id}/service_types`, allPages: true })))
     const seen = new Set<string>()
     return (results.flat() as ServiceType[]).filter((st) => st?.id && !seen.has(st.id) && !!seen.add(st.id))
 }
 
-export async function pcoLoadServices(syncFolderIds?: string[]) {
+export async function pcoLoadServices(syncFolderIds?: string[], songOrigin?: string) {
     let serviceTypes: ServiceType[]
 
     if (syncFolderIds?.length) {
-        const rawFolders = await pcoRequest({ scope: "services", endpoint: "folders" })
+        const rawFolders = await pcoRequest({ scope: "services", endpoint: "folders", allPages: true })
         if (!rawFolders) {
             console.info("Could not fetch Planning Center folders")
             return
@@ -404,7 +425,8 @@ export async function pcoLoadServices(syncFolderIds?: string[]) {
 
     sendToMain(ToMain.TOAST, "Getting schedules from Planning Center")
 
-    const results = await processAllServiceTypes(serviceTypes)
+    const placeholderMode = songOrigin === "placeholder"
+    const results = await processAllServiceTypes(serviceTypes, placeholderMode)
 
     if (results.downloadableMedia.length > 0) {
         downloadLessonsMedia(results.downloadableMedia)
@@ -417,7 +439,8 @@ async function fetchServiceTypes() {
     const typesEndpoint = "service_types"
     const serviceTypes = await pcoRequest({
         scope: "services",
-        endpoint: typesEndpoint
+        endpoint: typesEndpoint,
+        allPages: true
     })
 
     if (!serviceTypes || !serviceTypes[0]?.id) {
@@ -428,11 +451,11 @@ async function fetchServiceTypes() {
     return serviceTypes
 }
 
-async function processAllServiceTypes(serviceTypes: ServiceType[]): Promise<any> {
+async function processAllServiceTypes(serviceTypes: ServiceType[], placeholderMode = false): Promise<any> {
     const projects: Project[] = []
     const shows: Show[] = []
     const downloadableMedia: LessonsData[] = []
-    const pcoPlans: { planId: string; serviceTypeId: string; name: string; date: string }[] = []
+    const pcoPlans: { planId: string; serviceTypeId: string; name: string; date: string; updatedAt?: string; itemsCount?: number }[] = []
 
     await Promise.all(
         serviceTypes.map(async (serviceType) => {
@@ -444,11 +467,13 @@ async function processAllServiceTypes(serviceTypes: ServiceType[]): Promise<any>
                     planId: plan.id,
                     serviceTypeId: serviceType.id,
                     name: plan.attributes.title || getDateTitle(plan.attributes.sort_date),
-                    date: plan.attributes.sort_date
+                    date: plan.attributes.sort_date,
+                    updatedAt: plan.attributes.updated_at,
+                    itemsCount: plan.attributes.items_count
                 })
             })
 
-            const results = await processServicePlans(servicePlans, serviceType)
+            const results = await processServicePlans(servicePlans, serviceType, placeholderMode)
 
             projects.push(...results.projects)
             shows.push(...results.shows)
@@ -487,14 +512,14 @@ async function fetchServicePlans(serviceType: ServiceType) {
     return filteredPlans
 }
 
-async function processServicePlans(plans: Plan[], serviceType: ServiceType) {
+async function processServicePlans(plans: Plan[], serviceType: ServiceType, placeholderMode = false) {
     const projects: Project[] = []
     const shows: Show[] = []
     const downloadableMedia: LessonsData[] = []
 
     await Promise.all(
         plans.map(async (plan: Plan) => {
-            const results = await processPlan(plan, serviceType)
+            const results = await processPlan(plan, serviceType, placeholderMode)
             if (results) {
                 if (results.project) projects.push(results.project)
                 if (results.shows.length) shows.push(...results.shows)
@@ -506,7 +531,7 @@ async function processServicePlans(plans: Plan[], serviceType: ServiceType) {
     return { projects, shows, downloadableMedia }
 }
 
-async function processPlan(plan: Plan, serviceType: ServiceType): Promise<any> {
+async function processPlan(plan: Plan, serviceType: ServiceType, placeholderMode = false): Promise<any> {
     const typesEndpoint = "service_types"
     const plansEndpoint = `${typesEndpoint}/${serviceType.id}/plans`
     const itemsEndpoint = `${plansEndpoint}/${plan.id}/items`
@@ -523,7 +548,7 @@ async function processPlan(plan: Plan, serviceType: ServiceType): Promise<any> {
         let result: any
 
         if (type === "song") {
-            result = await processSongItem(item, itemsEndpoint)
+            result = await processSongItem(item, itemsEndpoint, placeholderMode)
         } else if (type === "item") {
             result = processRegularItem(item)
         } else if (type === "media") {
@@ -546,10 +571,20 @@ async function processPlan(plan: Plan, serviceType: ServiceType): Promise<any> {
     return { project, shows, downloadableMedia }
 }
 
-async function processSongItem(item: ProjectItem, itemsEndpoint: string) {
+async function processSongItem(item: ProjectItem, itemsEndpoint: string, placeholderMode = false) {
     const songDataEndpoint = `${itemsEndpoint}/${item.id}/song`
     const songData = (await pcoRequest({ scope: "services", endpoint: songDataEndpoint }))[0]
     if (!songData?.id) return null
+
+    // placeholder mode: don't fetch full song data, the frontend only needs names to match local shows
+    if (placeholderMode) {
+        const showId = `pcosong_${songData.id}`
+        const emptyShow = getShow(songData, {}, [])
+        return {
+            show: { id: showId, ...emptyShow },
+            projectItem: { type: "show", id: showId, name: emptyShow.name, scheduleLength: item.attributes.length }
+        }
+    }
 
     const arrangementEndpoint = `/songs/${songData.id}/arrangements/${item.relationships.arrangement.data?.id}`
     const songArrangement = (await pcoRequest({ scope: "services", endpoint: arrangementEndpoint }))[0]
@@ -561,10 +596,16 @@ async function processSongItem(item: ProjectItem, itemsEndpoint: string) {
     let sections: SongSection[] = []
 
     // Get sections from API first
-    const apiSections: SongSection[] = (await pcoRequest({ scope: "services", endpoint: `${arrangementEndpoint}/sections` }))[0]?.attributes.sections || []
+    let apiSections: SongSection[] = (await pcoRequest({ scope: "services", endpoint: `${arrangementEndpoint}/sections` }))[0]?.attributes.sections || []
 
     // Parse sections from chord chart if available (contains repeat markers etc.)
     const chordChartSections = song.chord_chart ? parseChordChartIntoSections(song.chord_chart) : []
+
+    // Ignore Planning Center's fallback "General" section, if other sections already exist
+    const hasOtherSections = apiSections.some((s) => s.label.toLowerCase() !== "general") || chordChartSections.some((s) => s.label.toLowerCase() !== "general")
+    if (hasOtherSections) {
+        apiSections = apiSections.filter((s) => s.label.toLowerCase() !== "general")
+    }
 
     // Merge API sections with chord chart sections
     const mergedSections = apiSections.map((apiSec) => {
@@ -985,7 +1026,8 @@ async function processMediaItem(item: ProjectItem, itemsEndpoint: string, servic
             name: media.attributes.title,
             scheduleLength: item.attributes.length,
             type: media.attributes.length ? "video" : "image",
-            id: filePath
+            id: filePath,
+            providerItemId: item.id
         },
         downloadableMedia: {
             name: serviceType.attributes.name,
@@ -1000,6 +1042,7 @@ function processHeaderItem(item: ProjectItem) {
         projectItem: {
             type: "section",
             id: uid(5),
+            providerItemId: item.id,
             name: item.attributes.title || "",
             scheduleLength: item.attributes.length,
             notes: item.attributes.description || ""

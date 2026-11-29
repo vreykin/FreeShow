@@ -8,11 +8,11 @@ import { clearAudio } from "../../audio/audioFading"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { AudioPlaylist } from "../../audio/audioPlaylist"
 import { dbToGain } from "../../audio/dBUtils"
-import { activeDrawerTab, activeEdit, activePage, activeProject, activeRecording, activeShow, activeTimers, audioChannelsData, audioPlaylists, audioRouting, draw, drawSettings, drawTool, folders, groupNumbers, groups, media, openScripture, outLocked, outputs, overlays, pdfImports, playingAudio, playingMetronome, projects, refreshEditSlide, selected, shows, showsCache, sortedShowsList, special, styles, timers, variables } from "../../stores"
-import { newToast, triggerFunction } from "../../utils/common"
+import { activeDrawerTab, activeEdit, activePage, activeProject, activeShow, activeTimers, audioChannelsData, audioPlaylists, audioRouting, draw, drawSettings, drawTool, folders, groupNumbers, groups, media, openScripture, outLocked, outputs, overlays, pdfImports, playingAudio, playingMetronome, projects, refreshEditSlide, selected, shows, showsCache, sortedShowsList, special, sttTempDisabled, styles, timers, variables } from "../../stores"
+import { newToast } from "../../utils/common"
 import { send } from "../../utils/request"
 import { parseEngScriptureRefToNumbers, resolveScriptureReference } from "../drawer/bible/scripture"
-import { startOutputRecording, stopMediaRecorder } from "../drawer/live/recorder"
+import { isOutputRecording, startOutputRecording, stopOutputRecording } from "../drawer/live/recorder"
 import { getDynamicValue } from "../edit/scripts/itemHelpers"
 import { keysToID, removeDeleted, sortByName } from "../helpers/array"
 import { ondrop } from "../helpers/drop"
@@ -178,16 +178,16 @@ export async function startProjectItemByName(name: string) {
         const shouldLoop = videoType === "background" ? item.loop || true : false
         const shouldBeMuted = videoType === "background" ? item.muted || true : false
 
-        let out = { path: item.id, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type: item.type, ...mediaStyle }
+        const ignoreLayer = videoType === "foreground" || (videoType !== "background" && (item.type === "image" || !shouldLoop))
+        if (ignoreLayer) clearSlide(true)
 
-        // clear slide
-        if (videoType === "foreground" || (videoType !== "background" && (item.type === "image" || !shouldLoop))) clearSlide()
+        let out = { path: item.id, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type: item.type, ...mediaStyle, ignoreLayer }
 
         setOutput("background", out)
     } else if (item.type === "pdf") {
         // get PDF data
         GlobalWorkerOptions.workerSrc = "./assets/pdf.worker.min.mjs"
-        const loadingTask = getDocument(encodeFilePath(item.id))
+        const loadingTask = getDocument({ url: encodeFilePath(item.id) })
         const pdfDoc = await loadingTask.promise
         const pages = pdfDoc.numPages
 
@@ -246,6 +246,10 @@ export function selectSlideByName(name: string) {
 // WIP duplicate of Slides.svelte:57 (slideClick)
 function outputSlide(showRef, data: API_slide_index) {
     if (get(outLocked)) return
+
+    // don't output if already outputted
+    const outSlide = getFirstActiveOutput()?.out?.slide
+    if (outSlide?.id === data.showId && outSlide?.layout === data.layoutId && outSlide?.index === data.index) return
 
     const showId = data.showId || get(activeShow)?.id || ""
     updateOut(showId, data.index, showRef)
@@ -375,14 +379,14 @@ export function toggleOutputRecording(data: API_toggle_id = {}) {
     if ((data.value as any) === "true") data.value = true
 
     const outputId = data.id || getFirstActiveOutput()?.id || getFirstOutput()?.id || "default"
-    const isRecording = !!get(activeRecording)
+    const isRecording = isOutputRecording(outputId)
 
     if (data.value === true) {
         if (!isRecording) startOutputRecording(outputId)
     } else if (data.value === false) {
-        if (isRecording) stopMediaRecorder()
+        if (isRecording) stopOutputRecording(outputId)
     } else {
-        if (isRecording) stopMediaRecorder()
+        if (isRecording) stopOutputRecording(outputId)
         else startOutputRecording(outputId)
     }
 }
@@ -957,8 +961,9 @@ export function toggleSttListening(data: API_toggle_specific = {}) {
     if ((data.value as any) === "false") state = false
     else if ((data.value as any) === "true") state = true
 
-    const stateStr = state === true ? "on" : state === false ? "off" : "toggle"
-    triggerFunction(`toggle_stt_listening:${stateStr}`)
+    if (state === true) sttTempDisabled.set(false)
+    else if (state === false) sttTempDisabled.set(true)
+    else sttTempDisabled.set(!get(sttTempDisabled))
 }
 
 export function toggleLogSongUsage(data: API_toggle_specific) {
@@ -1102,7 +1107,7 @@ export async function getPDFThumbnails({ path, data }: API_media) {
     const totalPercent = 100
 
     GlobalWorkerOptions.workerSrc = "./assets/pdf.worker.min.mjs"
-    const loadingTask = getDocument(encodeFilePath(path))
+    const loadingTask = getDocument({ url: encodeFilePath(path) })
     const pdfDoc = await loadingTask.promise
     const pageCount = pdfDoc.numPages
 
@@ -1201,7 +1206,7 @@ export function addToProject(data: API_add_to_project) {
     activeProject.set(data.projectId)
 
     projects.update((a) => {
-        if (!a[data.projectId]?.shows || a[data.projectId].shows.find((item) => item.id === data.id)) return a
+        if (!a[data.projectId]?.shows) return a
         a[data.projectId].shows.push({ ...(data.data || {}), id: data.id })
         a[data.projectId].modified = Date.now()
         return a

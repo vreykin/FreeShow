@@ -11,6 +11,8 @@ export interface Config {
     unreachableDataPath?: string | null
     disableHardwareAcceleration: boolean | null
     graphicsDevice: string | null
+    /** last GPU problem reported, so it is not repeated every launch */
+    gpuHealthNotice?: string
     autoErrorReporting?: boolean
     mediaFolderPath?: string
 
@@ -297,7 +299,7 @@ export interface Variable {
     animateTowardsResult?: boolean
     animationDuration?: number
     eachNumberOnce?: boolean
-    sets?: { name: string; minValue?: number; maxValue?: number }[]
+    sets?: { name: string; minValue?: number; maxValue?: number; disabled?: boolean }[]
     setName?: string // chosen random set
     setLog?: { name: string; number: string }[]
 
@@ -323,6 +325,8 @@ type Options = {
     randomNames?: boolean // default = false
     allAtOnce?: boolean // default = false
     maxTime?: number // seconds, default = no limit
+    timeUntilNext?: number // seconds, default = 0 (manual)
+    maxTimeAnswer?: number // seconds, default = 0 (manual)
     scoreSystem?: "incremental" | "falloff" | "speed" // default = "incremental"
     scorePoints?: number // default for incremental = 1, falloff = 10, speed = 100
 }
@@ -417,7 +421,7 @@ export type Popups =
     | "manage_colors"
     | "manage_metadata"
     | "manage_dynamic_values"
-    | "player"
+    | "create_online"
     | "template_style_overrides"
     | "regex_manager"
     | "rename"

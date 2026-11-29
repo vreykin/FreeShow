@@ -16,6 +16,7 @@ import {
     activeShow,
     activeTimers,
     allOutputs,
+    capturedOutputs,
     categories,
     connections,
     currentOutputSettings,
@@ -46,7 +47,8 @@ import {
     theme,
     themes,
     transitionData,
-    usageLog
+    usageLog,
+    playerVideos
 } from "../../stores"
 import { trackScriptureUsage } from "../../utils/analytics"
 import { isMainWindow, isOutputWindow, newToast } from "../../utils/common"
@@ -54,6 +56,7 @@ import { translateText } from "../../utils/language"
 import { confirmCustom } from "../../utils/popup"
 import { send } from "../../utils/request"
 import { hasStageStreamViewers, sendBackgroundToStage } from "../../utils/stageTalk"
+import { checkOptimizedMode } from "../../utils/startup"
 import { TemplateHelper } from "../../utils/templates"
 import { customActionActivation, runAction } from "../actions/actions"
 import type { API_camera, API_screen, API_stage_output_layout } from "../actions/api"
@@ -233,10 +236,19 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
             else resetActionTrigger = false
 
             // if current playing background is "foreground", clear it
-            const currentBackground = get(outputs)[outs?.[0]]?.out?.background || {}
-            const mediaData = get(media)[currentBackground.path || ""] || {}
-            const mediaType = getMediaLayerType(currentBackground.path || "", mediaData)
-            if (mediaType === "foreground") clearBackground()
+            outs.forEach((outId) => {
+                const currentBackground = get(outputs)[outId]?.out?.background || {}
+                const shouldClearLayer = currentBackground.ignoreLayer === true
+                // if a player video is played from a slide, it's treated as "background" instead of "foreground"
+                const isPlayerForeground = currentBackground.type === "player" && currentBackground.ignoreLayer !== false
+                if (shouldClearLayer || isPlayerForeground) clearBackground(outId)
+                else {
+                    // likely not needed, as ignoreLayer should be set when "foreground"
+                    const mediaData = get(media)[currentBackground.path || ""] || {}
+                    const mediaType = getMediaLayerType(currentBackground.path || "", mediaData)
+                    if (mediaType === "foreground") clearBackground(outId)
+                }
+            })
         }
 
         let toggleState = false
@@ -324,7 +336,7 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
                 const isTempSlide = outData?.id === "temp" || outData?.id === "tempText"
                 const sameSlideOutput = !!previousSlide && !!outData && !isTempSlide && previousSlide.id === outData.id && previousSlide.layout === outData.layout && previousSlide.index === outData.index && previousSlide.page === outData.page && previousSlide.type === outData.type
 
-                if (sameSlideOutput) {
+                if (sameSlideOutput && previousSlide.line === outData.line) {
                     a[id].out!.refresh = Number(a[id].out!.refresh || 0) + 1
                 }
             }
@@ -383,7 +395,7 @@ function checkAudio(type: string, data: any, allOutputIds: string[], outs: strin
                 if (bgPath && bgPath !== newPath) VideoPlayer.stop(bgPath, outputId)
             })
 
-            VideoPlayer.start(newPath, { loop: data.loop, muted: data.muted, startAt: data.startAt || 0, isOnline: data.type === "player", hasActiveBg }, allOutputIds)
+            VideoPlayer.start(newPath, { loop: data.loop, muted: data.muted, startAt: data.startAt || 0, isOnline: data.type === "player" && get(playerVideos)[newPath]?.type !== "website", hasActiveBg }, allOutputIds)
         } else {
             VideoPlayer.stopByOutputIds(allOutputIds)
         }
@@ -407,7 +419,7 @@ function checkAudio(type: string, data: any, allOutputIds: string[], outs: strin
 
         // start new video items
         newItems.forEach((item: any) => {
-            VideoPlayer.start(item.src, { loop: item.loop !== false, muted: item.muted, startAt: item.startAt || item.fromTime || 0, fromTime: item.fromTime, toTime: item.toTime, volume: item.volume, type: "item" }, allOutputIds)
+            VideoPlayer.start(item.src, { loop: item.loop !== false, muted: item.muted, startAt: item.startAt || item.fromTime || 0, fromTime: item.fromTime, toTime: item.toTime, volume: item.volume, speed: item.speed, type: "item" }, allOutputIds)
         })
     }
 }
@@ -772,9 +784,10 @@ export function allOutputsHasStyleTemplate(isScripture: boolean = false, _update
     })
 }
 
-export function refreshOut() {
+export function refreshOut(outputIds: string[] = []) {
+    const targetIds = outputIds.length ? outputIds : getAllActiveOutputs().map((a) => a.id)
     outputs.update((a) => {
-        getAllActiveOutputs().forEach(({ id }) => {
+        targetIds.forEach((id) => {
             if (!a[id]) return
             a[id].out = { ...a[id].out, refresh: Number(a[id].out?.refresh || 0) + 1 }
         })
@@ -1002,6 +1015,14 @@ export function shouldBeCaptured(outputId: string, startup = false) {
     // alert user that screen recording starts
     if (!startup && Object.values(captures).filter(Boolean).length) newToast("toast.output_capture_enabled")
 
+    const active = Object.values(captures).some(Boolean)
+    capturedOutputs.update((a) => {
+        if (!!a[outputId] === active) return a
+        if (active) a[outputId] = true
+        else delete a[outputId]
+        return a
+    })
+
     send(OUTPUT, ["CAPTURE"], { id: outputId, captures })
 }
 function stageHasOutput(outputId: string) {
@@ -1062,13 +1083,15 @@ export function updateOutputWebrtcData(outputId: string, key: string, value: any
     if (key === "streaming") {
         if (value) AudioAnalyser.recorderActivate()
         else AudioAnalyser.recorderDeactivate()
+        checkOptimizedMode()
     }
 
     send(OUTPUT, ["SET_VALUE"], { id: resolvedId, key: "webrtcData", value: newData })
     return newData
 }
 
-export function startRtmpStreaming(outputId: string = "") {
+export async function startRtmpStreaming(outputId: string = "") {
+    if (!(await checkFFmpeg())) return
     const resolvedId = outputId ? resolveOutputId(outputId) || outputId : ""
     const outputIds = resolvedId ? [resolvedId] : getAllActiveOutputIds()
     outputIds.forEach((id) => updateOutputRtmpData(id, "streaming", true))
@@ -1105,6 +1128,7 @@ export function updateOutputRtmpData(outputId: string, key: string, value: any) 
     if (key === "streaming") {
         if (value) AudioAnalyser.recorderActivate()
         else AudioAnalyser.recorderDeactivate()
+        checkOptimizedMode()
     }
 
     if (key === "encoder") {
@@ -1187,7 +1211,7 @@ export async function checkFFmpeg(): Promise<boolean> {
     const res = await requestMain(Main.FFMPEG_CHECK)
     if (res?.installed) return true
 
-    if (await confirmCustom("To create an RTMP output, FreeShow needs to download and install FFmpeg. Do you want to proceed?")) {
+    if (await confirmCustom("To record or stream outputs, FreeShow needs to download and install FFmpeg. Do you want to proceed?")) {
         const downloadRes = await requestMain(Main.FFMPEG_DOWNLOAD)
         if (downloadRes?.success) {
             newToast("FFmpeg installed successfully!")
@@ -1236,7 +1260,7 @@ export function enableStageOutput(options: any = {}) {
 export function changeStageOutputLayout(data: API_stage_output_layout) {
     if (!data.stageLayoutId) return
 
-    const targetId = data.outputId ? resolveOutputId(data.outputId) : null
+    const targetId = data.outputId ? resolveOutputId(data.outputId) || data.outputId : null
     const outputIds = targetId ? [targetId] : Object.keys(get(outputs))
 
     outputs.update((a) => {
@@ -1412,7 +1436,7 @@ function getTextFormatSets(item: Item): TextFormatSets {
     )
 }
 
-export function mergeWithTemplate(slideItems: Item[], templateItems: Item[], addOverflowTemplateItems = false, resetAutoSize = true, templateClicked = false, mode: string = "", customDynamicValues: { [key: string]: string | [string, string][] } = {}) {
+export function mergeWithTemplate(slideItems: Item[], templateItems: Item[], addOverflowTemplateItems = false, resetAutoSize = true, templateClicked = false, mode: string = "", customDynamicValues: { [key: string]: string | [string, string][] } = {}, isOutputStyle = false) {
     slideItems = clone(slideItems || []).filter(Boolean)
     if (!templateItems.length) return slideItems
 
@@ -1489,6 +1513,9 @@ export function mergeWithTemplate(slideItems: Item[], templateItems: Item[], add
         // NOTE: textFit is already handled above in the auto/textFit logic block
         const extraStyles = ["chords", "actions", "specialStyle", "scrolling", "bindings", "conditions", "clickReveal", "lineReveal", "fit", "filter", "flipped", "flippedY", "blend"]
         extraStyles.forEach((key) => {
+            // output style template: keep slide item bindings unless the template item has any set
+            if (isOutputStyle && key === "bindings" && !templateItem[key]?.length) return
+
             delete item[key]
             if (templateItem[key]) item[key] = templateItem[key]
         })
@@ -1635,7 +1662,8 @@ function replaceScriptureValues(items: Item[], templateItems: Item[], customDyna
         Object.keys(customDynamicValues).forEach((key) => {
             const value = customDynamicValues[key]
             if (typeof value === "string") {
-                slideString = slideString.replace(new RegExp(`{${key}}`, "g"), value)
+                const escapedValue = JSON.stringify(value).slice(1, -1)
+                slideString = slideString.replace(new RegExp(`{${key}}`, "g"), escapedValue)
             }
         })
 
@@ -1858,11 +1886,10 @@ export function getItemsCountByType(items: Item[]) {
 
 export const defaultLayers: string[] = ["background", "slide", "overlays"]
 
+export const GET_DEFAULT_STYLE = () => ({ name: translateText("example.default") }) as Styles
 export function getCurrentStyle(stylesUpdater: { [key: string]: Styles }, styleId: string | undefined): Styles {
-    const defaultStyle = { name: "" }
-
-    if (!styleId) return defaultStyle
-    return stylesUpdater[styleId] || defaultStyle
+    if (!styleId) return GET_DEFAULT_STYLE()
+    return stylesUpdater[styleId] || GET_DEFAULT_STYLE()
 }
 
 export function getOutputTransitions(slideData: SlideData | null, styleTransition: any, transitionDataUpdater: any, disableTransitions: boolean) {
@@ -1930,7 +1957,7 @@ export function itemNeedsAutoSize(item: Item) {
     return itemHasAutoSize(item) && !item.autoFontSize
 }
 
-export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles, items: Item[] | undefined, outputId: string, slideDynamicValues?: { [key: string]: any }) {
+export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles, items: Item[] | undefined, outputId: string, slideDynamicValues?: { [key: string]: any }, preview = false) {
     if (!Array.isArray(items)) return []
 
     const isDrawerScripture = outSlide?.id === "temp"
@@ -1952,7 +1979,7 @@ export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles
     //     outputId
     // })
 
-    const newItems = mergeWithTemplate(slideItems || [], templateItems, true, true, false, mode, customDynamicValues) || []
+    const newItems = mergeWithTemplate(slideItems || [], templateItems, true, true, false, mode, customDynamicValues, true) || []
     newItems.push(...getSlideItemsFromTemplate(template.settings || {}))
 
     // console.log("[DEBUG - setTemplateStyle] After merge", {
@@ -1964,6 +1991,7 @@ export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles
 
     function checkSpecificOutput(item: Item) {
         if (!item) return false
+        if (preview) return true // always show in preview
         if (outSlide === null) return true // always show in slides preview
         return isOutputBound(item.bindings, outputId)
     }

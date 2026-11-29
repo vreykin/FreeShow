@@ -5,7 +5,7 @@
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain, sendMain } from "../../../IPC/main"
     import { activePopup, alertMessage, autosave, cloudSyncData, dataPath, driveData, driveKeys, providerConnections, saved, songLibrarySync, special, statusIndicator } from "../../../stores"
-    import { changeTeam, setupCloudSync, socketDisconnect, updateCloudDeviceName } from "../../../utils/cloudSync"
+    import { changeTeam, setupCloudSync, socketDisconnect, syncWithCloud, updateCloudDeviceName } from "../../../utils/cloudSync"
     import { previousAutosave, startAutosave, wait } from "../../../utils/common"
     import { validateKeys } from "../../../utils/drive"
     import { translateText } from "../../../utils/language"
@@ -234,8 +234,7 @@
     }
 
     function syncNow() {
-        saved.set(false)
-        save(false, { autosave: true })
+        syncWithCloud()
     }
 
     async function restoreCloudBackupState() {
