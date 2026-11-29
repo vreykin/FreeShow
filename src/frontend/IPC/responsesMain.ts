@@ -128,7 +128,23 @@ export const mainResponses: MainResponses = {
                 newShowIds.forEach((id) => saveTextCache(id, get(showsCache)[id]))
             }
 
+            // songs already opened here (full copy in showsCache) that changed elsewhere - e.g. a song or
+            // arrangement edited on the SGC Songs website - are reloaded, or the old copy would stay on
+            // screen until a restart. Not the one being edited here right now, that would undo typing.
+            const previous = get(shows)
+            const editingId = get(activePage) === "edit" ? get(activeEdit)?.showId : ""
+            const changedIds = Object.keys(get(showsCache)).filter((id) => id !== editingId && previous[id] && a[id] && JSON.stringify(previous[id]) !== JSON.stringify(a[id]))
+
             shows.set(a)
+
+            if (changedIds.length) {
+                showsCache.update((cache) => {
+                    changedIds.forEach((id) => delete cache[id])
+                    return cache
+                })
+                await loadShows(changedIds)
+                changedIds.forEach((id) => saveTextCache(id, get(showsCache)[id]))
+            }
         })
     },
     [Main.STAGE]: (a) => stageShows.set(a),
