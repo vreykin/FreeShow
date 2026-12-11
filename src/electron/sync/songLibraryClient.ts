@@ -24,6 +24,7 @@ import type { Show } from "../../types/Show"
 import { _store, getStore, safeStoreSet } from "../data/store"
 import { sendMain } from "../IPC/main"
 import { deleteFileAsync, doesPathExist, getDataFolderPath, loadShows, readFile, writeFileAsync } from "../utils/files"
+import { syncedShowName } from "./showFileName"
 
 type SyncConfig = { enabled: boolean; ip: string; port: number }
 type Envelope = { v: number; type: string; payload: any }
@@ -282,6 +283,9 @@ async function writeShowFile(id: string, show: Show) {
 async function applySongUpsert(id: string, show: Show): Promise<boolean> {
     if (!id || !show) return false
     if ((show.timestamps?.modified || 0) <= localShowModified(id)) return false // stale or an echo of our own change
+    // a name Windows can't save as a file (e.g. ending in "?") is fixed here, see showFileName.ts
+    // (callers read show.name afterwards, so it is changed on this same object)
+    show.name = syncedShowName(show.name, id, getStore("SHOWS"))
     await writeShowFile(id, show)
     return true
 }
