@@ -25,7 +25,7 @@ export async function getUpdateData(currentVersion: string): Promise<UpdateData>
     // checking upstream's repo would notify users about ChurchApps
     // releases that this fork's own version numbers/features have
     // diverged from.
-    const response = await fetch("https://api.github.com/repos/vreykin/FreeShow/releases")
+    const response = await fetch("https://api.github.com/repos/vreykin/FreeShow/releases", { signal: AbortSignal.timeout(15_000) })
     const data = await response.json()
 
     // Only real, published releases - never a draft or a pre-release

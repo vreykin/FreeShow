@@ -6,6 +6,7 @@
     import BmdStream from "../../drawer/live/BMDStream.svelte"
     import NdiStream from "../../drawer/live/NDIStream.svelte"
     import OmtStream from "../../drawer/live/OMTStream.svelte"
+    import VdoNinjaStream from "../../drawer/live/VDONinjaStream.svelte"
     import { getMediaStyle } from "../../helpers/media"
     import Player from "../../system/Player.svelte"
     import Camera from "../Camera.svelte"
@@ -36,7 +37,7 @@
     $: layerable = $mediaLayersEnabled && !mirror && !!outputId && fadeOnly && !animationStyle && !$outputs[outputId]?.transparent
 
     let mediaStyle: MediaStyle = {}
-    $: if (data && currentStyle) mediaStyle = getMediaStyle({ ...$media[id], ...data }, currentStyle)
+    $: if (data && currentStyle) mediaStyle = getMediaStyle($media[id], currentStyle) // { ...$media[id], ...data }
 </script>
 
 <OutputTransition {transition} inTransition={transition.in} outTransition={transition.out} on:outrostart={() => (fadingOut = true)}>
@@ -62,6 +63,10 @@
         {/key}
     {:else if type === "blackmagic"}
         <BmdStream screen={{ id, name: "" }} background outputBackground {mirror} {outputId} on:loaded />
+    {:else if type === "vdo"}
+        {#key id}
+            <VdoNinjaStream screen={{ id, name: "" }} background outputBackground {outputId} on:loaded />
+        {/key}
     {:else if type === "camera"}
         <Camera {id} groupId={data.cameraGroup || ""} class="media" style="width: 100%;height: 100%;" on:loaded />
     {:else if type === "player" && $playerVideos[id]?.type === "website"}

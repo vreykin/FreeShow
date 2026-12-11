@@ -301,11 +301,11 @@
         // Identify if any item or text content needs transitioning
         const isSameSlideRefresh = !isTempSlide && current.currentSlide?.id === currentSlide?.id && current.outSlide?.id === outSlide?.id && current.outSlide?.layout === outSlide?.layout && current.outSlide?.index === outSlide?.index
         const hasStyleChange = current.currentStyleHash !== currentStyleHash
-        const forceRefreshItems = isSameSlideRefresh || hasStyleChange || forceRemount
+        const isZeroFadeInOffset = currentTransition?.fadeInOffset === 0
+        const isContentIdentical = !hasStyleChange && currentSlide.items.length === currentItems.length && currentSlide.items.every((newItem: Item, i: number) => itemsAreEqual(currentItems[i], newItem))
+        const forceRefreshItems = (isSameSlideRefresh || hasStyleChange || forceRemount) && !(isZeroFadeInOffset && isContentIdentical)
         if (forceRefreshItems) renderVersion++
 
-        const isZeroFadeInOffset = currentTransition?.fadeInOffset === 0
-        const isContentIdentical = !forceRefreshItems && currentSlide.items.length === currentItems.length && currentSlide.items.every((newItem: Item, i: number) => itemsAreEqual(currentItems[i], newItem))
         const hasTransitioningItems = (forceRefreshItems || currentSlide.items.length !== currentItems.length || currentSlide.items.some((newItem: Item, i: number) => !itemBoxesAreEqual(currentItems[i], newItem) || hasLinesContent(newItem) || hasLinesContent(currentItems[i]))) && !(isZeroFadeInOffset && isContentIdentical)
 
         // between
@@ -498,7 +498,7 @@
 
 <!-- Render all items in original order to maintain z-index layering -->
 {#each currentItems as item, index}
-    {#if item && shouldItemBeShown(item, [], showItemRef, conditionsUpdater) && (!item.clickReveal || current.outSlide?.itemClickReveal)}
+    {#if item && shouldItemBeShown(item, (item.type || "text") === "text" ? [] : currentItems, showItemRef, conditionsUpdater) && (!item.clickReveal || current.outSlide?.itemClickReveal)}
         {@const itemTransition = item.actions?.transition}
         {@const currentTransition = itemTransition || transition.between || transition.in || transition}
         {#if !transitionEnabled || currentTransition?.type === "none" || currentTransition?.duration === 0}
@@ -546,7 +546,7 @@
                                       isClearing,
                                       incomingNeedsAutoSize,
                                       globalTransition: transition,
-                                      lines: current.lines,
+                                      lines: { [current.outSlide?.id || currentLineId || ""]: getLineState(current.lines, current.outSlide, currentLineId) },
                                       currentLineId: current.outSlide?.id || currentLineId
                                   }
                                 : null}

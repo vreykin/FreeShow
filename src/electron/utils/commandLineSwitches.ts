@@ -13,19 +13,35 @@ export function applyCommandLineSwitches() {
     app.commandLine.appendSwitch("disable-background-media-suspend")
 
     if (process.platform === "linux") applyLinuxSwitches()
-    if (process.platform === "darwin") applyMacosSwitches()
-}
-
-function applyMacosSwitches() {
-    // Avoid Skia Graphite GPU rasterization pixelation
-    // (disabling SkiaGraphite via --disable-features=SkiaGraphite breaks HEVC playback)
-    app.commandLine.appendSwitch("disable-gpu-rasterization")
 }
 
 function applyLinuxSwitches() {
-    // Offscreen windows on Linux need throttling disabled so paint events keep arriving
-    app.commandLine.appendSwitch("disable-gpu-vsync")
-    app.commandLine.appendSwitch("disable-frame-rate-limit")
+    // Electron 38+ defaults --ozone-platform-hint to "auto", which selects native Wayland when
+    // WAYLAND_DISPLAY is set. Default to XWayland (x11) when an X11/XWayland DISPLAY is available
+    // and the user did not explicitly pass --ozone-platform.
+    // Pros:
+    //  - Multi-monitor output window positioning (setPosition/setBounds) works; native Wayland
+    //    intentionally forbids clients from setting global window coordinates, stacking all outputs.
+    //  - Ctrl+click window dragging and fullscreen/kiosk placement work reliably.
+    //  - Avoids native Wayland multi-GPU DMA-BUF quirks (scrambled AMD output, NVIDIA error 7).
+    // Cons:
+    //  - Fractional HiDPI scaling (e.g. 125%/150%) can look slightly softer than native Wayland.
+    //  - Users on pure Wayland without XWayland (no DISPLAY) or who want native Wayland can still
+    //    opt in explicitly via --ozone-platform=wayland.
+    if (process.env.DISPLAY && !app.commandLine.hasSwitch("ozone-platform")) {
+        app.commandLine.appendSwitch("ozone-platform", "x11")
+    }
+
+    // Keep vsync enabled by default for smooth frame pacing on visible output windows;
+    // updateOsrPaintDrive() already drives offscreen paints on Linux. Headless/compositor-less
+    // setups where BeginFrame stalls can opt in with FS_LINUX_DISABLE_VSYNC=1.
+    if (process.env.FS_LINUX_DISABLE_VSYNC === "1") {
+        app.commandLine.appendSwitch("disable-gpu-vsync")
+        app.commandLine.appendSwitch("disable-frame-rate-limit")
+        console.info("[LINUX] FS_LINUX_DISABLE_VSYNC=1: GPU vsync and frame rate limit DISABLED")
+    }
+
+    // Offscreen/background windows on Linux need throttling disabled so paint events keep arriving
     app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion")
     app.commandLine.appendSwitch("disable-renderer-backgrounding")
     app.commandLine.appendSwitch("disable-background-timer-throttling")
@@ -33,13 +49,19 @@ function applyLinuxSwitches() {
 
     // VA-API hardware video decode/encode
     const linuxVaapi = process.env.FS_LINUX_VAAPI
-    if (linuxVaapi !== "0" && config.get("disableHardwareAcceleration") !== true) {
+    const renderNodePinned = app.commandLine.hasSwitch("render-node-override")
+    if (linuxVaapi === "0") {
+        console.info("[LINUX] FS_LINUX_VAAPI=0: VA-API hardware video decode DISABLED")
+    } else if (renderNodePinned && !linuxVaapi) {
+        // On multi-GPU Linux with --render-node-override, VA-API can decode on a different
+        // DRM node than Chromium's pinned GBM device, causing gbm_bo_import to fail and
+        // crash the GPU process (exit_code=8704). Users can still opt in with FS_LINUX_VAAPI=1.
+        console.info("[LINUX] VA-API hardware video decode skipped (--render-node-override is active; set FS_LINUX_VAAPI=1 to force)")
+    } else if (config.get("disableHardwareAcceleration") !== true) {
         let vaapiFeatures = "AcceleratedVideoDecodeLinuxGL,AcceleratedVideoEncoder,VaapiIgnoreDriverChecks"
         if (linuxVaapi === "zero") vaapiFeatures += ",AcceleratedVideoDecodeLinuxZeroCopyGL"
         appendEnableFeatures(vaapiFeatures)
         console.info(`[LINUX] VA-API hardware video decode enabled by default (--enable-features=${app.commandLine.getSwitchValue("enable-features")})`)
-    } else if (linuxVaapi === "0") {
-        console.info("[LINUX] FS_LINUX_VAAPI=0: VA-API hardware video decode DISABLED")
     }
 
     if (process.env.FS_LINUX_MEDIA_LOG === "1") {

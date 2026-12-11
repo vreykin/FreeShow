@@ -10,8 +10,8 @@ import { getLayoutRef } from "../components/helpers/show"
 import { _show } from "../components/helpers/shows"
 import { activeEdit, activeShow, refreshEditSlide, showsCache, slidesOptions } from "../stores"
 
-// only available with right click: "simple", "groups"
-const slidesViews = { grid: "list", list: "lyrics", lyrics: "grid", simple: "grid", groups: "grid" }
+// only available with right click: "simple", "groups", "grouped"
+const slidesViews = { grid: "list", list: "lyrics", lyrics: "grid", simple: "grid", groups: "grid", grouped: "grid" }
 export function changeSlidesView() {
     slidesOptions.set({ ...get(slidesOptions), mode: slidesViews[get(slidesOptions).mode] })
 }
@@ -1044,12 +1044,18 @@ export function formatTextLines(lines: Line[], skipVirtualBreaks = false) {
     lines.forEach((line) => {
         if (!Array.isArray(line?.text)) return
 
+        // check that text has Capitalize value and virtual breaks are not skipped
+        const capitalizeLine = !skipVirtualBreaks && line.text.some((t) => /text-transform:\s*capitalize-line/i.test(t?.style || ""))
+
         line.text.forEach((text) => {
             if (typeof text !== "object" || text === null) return
             if (!text.value) text.value = ""
 
             text.value = replaceVirtualBreaks(text.value, replaceWith)
             text.value = replaceShortHyphens(text.value)
+
+            // capitalize first letter in line that is split by <br> (or [_VB])
+            if (capitalizeLine) text.value = text.value.replace(/<br>(\s*)(\p{L})/gu, (_m, ws, ch) => `<br>${ws}${ch.toLocaleUpperCase()}`)
         })
     })
 

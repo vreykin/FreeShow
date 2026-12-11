@@ -18,6 +18,7 @@ import { SpeechToText } from "../ai/stt/SpeechToTextManager"
 import { getAudioMetadata } from "../audio/audio"
 import { openNowPlaying, setPlayingState, unsetPlayingAudio } from "../audio/nowPlaying"
 import { CaptureHelper } from "../capture/CaptureHelper"
+import { getS3PublicConfig, setS3Config } from "../cloud/S3SyncManager"
 import { canSync, getSyncTeams, hasTeamData, markAsNewSync, restoreCloudBackup, syncData } from "../cloud/syncManager"
 import { ChurchAppsChat } from "../contentProviders/churchApps/ChurchAppsChat"
 import { ContentProviderRegistry } from "../contentProviders/ContentProviderRegistry"
@@ -37,7 +38,7 @@ import { sendOutbound, updateSongLibrarySync } from "../sync/songLibraryClient"
 import { detectEncoders, setRtmpEncoderSetting } from "../streaming/encoderDetection"
 import { downloadFfmpeg, resolveFfmpegPath } from "../streaming/ffmpegManager"
 import { processAudioData, timecodeStart, timecodeStop, updateTimecodeValue } from "../timecode/timecode"
-import { apiReturnData, emitOSC, startWebSocketAndRest, stopApiListener } from "../utils/api"
+import { apiReturnData, emitChatMessage, emitChatResponse, emitOSC, startWebSocketAndRest, stopApiListener } from "../utils/api"
 import { closeMain } from "../utils/close"
 import { addToMediaFolder, bundleMediaFiles, createFolder, getDataFolderPath, getDataFolderRoot, getFileInfo, getMediaCodec, getMediaSyncFolderPath, getMediaTracks, getPaths, getSimularPaths, loadFile, loadShowsAsync, locateMediaFile, openInSystem, readExifData, readFile, readFolder, readFolderContent, selectFiles, selectFilesDialog, selectFolder, setMediaSyncFolderPath, writeFile } from "../utils/files"
 import { listGraphicsDevices } from "../utils/gpu"
@@ -86,7 +87,7 @@ export const mainResponses: MainResponses = {
     [Main.FULLSCREEN]: () => getMainWindow()?.setFullScreen(!getMainWindow()?.isFullScreen()),
     [Main.SPELLCHECK]: (a) => correctSpelling(a),
     /// //////////////////////
-    [Main.GET_CONFIG_DATA]: (data) => config.get(data.key),
+    [Main.GET_CONFIG_DATA]: (data) => config.get(data.key) ?? "",
     [Main.SAVE]: (a) => save(a),
     [Main.BACKUPS]: () => getBackups(),
     [Main.DELETE_BACKUP]: (data) => deleteBackup(data),
@@ -167,6 +168,9 @@ export const mainResponses: MainResponses = {
     [Main.SONG_LIBRARY_SYNC_OUTBOUND]: (data) => sendOutbound(data.type, data.payload),
     [Main.API_TRIGGER]: (data) => apiReturnData(data),
     [Main.EMIT_OSC]: (data) => emitOSC(data),
+    // CHAT
+    [Main.CHAT_RESPONSE]: (data) => emitChatResponse(data),
+    [Main.CHAT_MESSAGE]: (data) => emitChatMessage(data),
     // MIDI
     [Main.GET_MIDI_OUTPUTS]: () => getMidiOutputs(),
     [Main.GET_MIDI_INPUTS]: () => getMidiInputs(),
@@ -206,6 +210,8 @@ export const mainResponses: MainResponses = {
     [Main.RESTORE_CLOUD_BACKUP]: (data) => restoreCloudBackup(data),
     [Main.GET_CONVERSATION_ID]: (data) => getConversationId(data.teamId),
     [Main.SEND_SOCKET_MESSAGE]: (data) => sendSocketMessage(data),
+    [Main.S3_SYNC_GET_CONFIG]: () => getS3PublicConfig(),
+    [Main.S3_SYNC_SET_CONFIG]: (data) => setS3Config(data),
     // Provider-based routing
     [Main.PROVIDER_LOAD_SERVICES]: async (data) => {
         if (data.cloudOnly) markAsNewSync()
@@ -283,7 +289,7 @@ export const mainResponses: MainResponses = {
     [Main.SET_RTMP_ENCODER]: (data) => {
         setRtmpEncoderSetting(data.outputId, data.encoder)
         // apply now rather than lying dormant until some unrelated capture event restarts the encode
-        CaptureHelper.Lifecycle.updateRtmpState()
+        CaptureHelper.Lifecycle.updateEncoderState()
     },
     [Main.FFMPEG_DOWNLOAD]: async () => {
         try {

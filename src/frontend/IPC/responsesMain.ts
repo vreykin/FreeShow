@@ -54,6 +54,7 @@ import {
     aiSttStatus,
     alertMessage,
     audioData,
+    cloudSyncData,
     contentProviderData,
     currentOutputSettings,
     dataPath,
@@ -402,8 +403,8 @@ export const mainResponses: MainResponses = {
         if (data.isFirstConnection) {
             newToast("main.finished")
 
-            if (data.providerId === "churchApps") {
-                setTimeout(() => setupCloudSync(false), 1000)
+            if (data.providerId === "churchApps" && (!get(cloudSyncData).enabled || get(cloudSyncData).id === "churchApps")) {
+                setTimeout(() => setupCloudSync(false, "churchApps"), 1000)
             }
         }
     },
@@ -448,14 +449,15 @@ export const mainResponses: MainResponses = {
         }
 
         // CREATE SHOWS
+        const normalizeShowName = (name?: string) => (name || "").trim().replace(/\s+/g, " ").toLowerCase()
         const tempShows: { id: string; show: Show }[] = []
         for (const show of data.shows) {
             const id = show.id
 
             if (placeholderMode) {
                 const link = getProviderItemLink(data.providerId, id)
-                const showName = show?.name?.toLowerCase() || ""
-                const matched = allShows.find(({ id: sid }) => sid === (link?.showId || id)) || (showName ? allShows.find(({ id: sid, name }) => sid !== id && name?.toLowerCase() === showName) : null)
+                const showName = normalizeShowName(show?.name)
+                const matched = allShows.find(({ id: sid }) => sid === (link?.showId || id)) || (showName ? allShows.find(({ id: sid, name }) => sid !== id && normalizeShowName(name) === showName) : null)
                 if (matched) {
                     replaceIds[id] = matched.id
                     if (!link) setProviderItemLink(data.providerId, id, matched.id, "local")
@@ -512,8 +514,8 @@ export const mainResponses: MainResponses = {
             }
 
             // find existing show with same name and ask to replace
-            const showName = show?.name?.toLowerCase() || ""
-            const existingShow = allShows.find(({ id: existingId, name }) => existingId !== id && name?.toLowerCase() === showName)
+            const showName = normalizeShowName(show?.name)
+            const existingShow = showName ? allShows.find(({ id: existingId, name }) => existingId !== id && normalizeShowName(name) === showName) : null
             // const existingShowHasContent = existingShow && (await loadShows([existingShow.id])) && getSlidesText(get(showsCache)[existingShow.id].slides)
             if (existingShow && songOrigin !== "online") {
                 const useLocal = songOrigin === "local" || (await confirmCustom(`There is an existing show with the same name: ${existingShow.name}.<br><br>Would you like to use the local version instead of the one from ${providerName}?`))

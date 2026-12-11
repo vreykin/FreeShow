@@ -7,7 +7,6 @@ import { ExifImage } from "exif"
 import fs, { type Stats } from "fs"
 import path, { join, parse } from "path"
 import { uid } from "uid"
-import upath from "upath"
 import { fileURLToPath } from "url"
 import { Main } from "../../types/IPC/Main"
 import { ToMain } from "../../types/IPC/ToMain"
@@ -33,6 +32,8 @@ function isPermissionDeniedError(err: unknown): boolean {
 }
 
 // GENERAL
+
+export const toUnix = (p: string) => p.replace(/\\/g, "/")
 
 export function doesPathExist(filePath: string): boolean {
     if (!filePath) return false
@@ -243,6 +244,7 @@ export function getFileStats(filePath: string, disableLog = false) {
     }
 }
 
+const WINDOWS_RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 export function sanitizeFileName(name: string) {
     if (!name || typeof name !== "string") return ""
 
@@ -252,6 +254,10 @@ export function sanitizeFileName(name: string) {
     name = name.replace(/\s+/g, " ").trim()
     // Remove trailing dots/spaces (Windows disallows these)
     name = name.replace(/[.\s]+$/g, "")
+    // Avoid Windows reserved device names
+    if (WINDOWS_RESERVED_NAMES.test(name)) name += "_"
+    // Leave room for file extension (max 255 chars on NTFS)
+    if (name.length > 240) name = name.slice(0, 240).replace(/[.\s]+$/g, "")
 
     return name
 }
@@ -854,7 +860,7 @@ export async function locateMediaFile({ filePath, folders }: { filePath: string;
     // Media Sync Folder
     const mediaFolder = getMediaSyncFolderPath()
     const folderId = getFileParentFolderId(normalizedOriginalPath)
-    const fileName = upath.basename(normalizedOriginalPath)
+    const fileName = path.posix.basename(toUnix(normalizedOriginalPath))
     const mediaFilePath = path.join(mediaFolder, folderId, fileName)
     if ((await doesMediaExist({ path: mediaFilePath })).exists) return { path: mediaFilePath, hasChanged: true }
     const searchFolders = [mediaFolder, ...folders].map(normalizeLocalPath).filter((folderPath) => folderPath)
@@ -869,7 +875,7 @@ export async function locateMediaFile({ filePath, folders }: { filePath: string;
         return { path: cachedPath, hasChanged: false }
     }
 
-    const parentFolderName = upath.basename(upath.dirname(normalizedOriginalPath))
+    const parentFolderName = path.posix.basename(path.posix.dirname(toUnix(normalizedOriginalPath)))
 
     const newPath = await findMatches()
     if (!newPath) return null
@@ -982,7 +988,7 @@ export async function detectNewFiles() {
         return
     }
 
-    const MAX_TIME = 8 * 60 * 60 * 1000 // 8 hours
+    const MAX_TIME = 10 * 60 * 1000 // 10 minutes
     const ONE_MINUTE = 60 * 1000
     const WRITE_WAIT_MS = 2000
     const temporaryExtensions = [".crdownload", ".part", ".download", ".tmp"]
@@ -1182,8 +1188,8 @@ export async function addToMediaFolder(mediaPaths: string[], outputFolder?: stri
 }
 
 function getFileParentFolderId(filePath: string) {
-    const fileFolderPath = upath.dirname(filePath)
-    const parentFolderName = upath.basename(fileFolderPath)
+    const fileFolderPath = path.posix.dirname(toUnix(filePath))
+    const parentFolderName = path.posix.basename(fileFolderPath)
     const uniqueName = parentFolderName + "_" + filePathHashCode(fileFolderPath)
     return uniqueName
 }
@@ -1419,7 +1425,7 @@ export function getShowsFromIds(showIds: string[], projectItems?: any[]) {
                 } as any)
             } else if (type === "image" || type === "video" || type === "audio") {
                 // Synthetic show for media slide
-                const filename = upath.basename(id)
+                const filename = path.posix.basename(toUnix(id))
                 shows.push({
                     id,
                     name: projectItem.name || filename,

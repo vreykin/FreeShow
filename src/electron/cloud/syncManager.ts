@@ -11,11 +11,13 @@ import { sendMain } from "../IPC/main"
 import { asyncPool, createFolder, deleteFile, deleteFolderAsync, doesPathExistAsync, getDataFolderPath, getFileStatsAsync, getTimePointString, loadShows, moveFileAsync, readFileAsync, readFolderAsync, writeFileAsync } from "../utils/files"
 import { clone, getMachineId } from "../utils/helpers"
 import { getChurchAppsSyncManager } from "./ChurchAppsSyncManager"
+import { getS3SyncManager } from "./S3SyncManager"
 import { SyncLedger, type Changes } from "./syncLedger"
 
-export type SyncProviderId = "churchApps"
+export type SyncProviderId = "churchApps" | "s3"
 const getManager = {
-    churchApps: getChurchAppsSyncManager
+    churchApps: getChurchAppsSyncManager,
+    s3: getS3SyncManager
 }
 
 export async function canSync({ id }: { id: SyncProviderId } = { id: "churchApps" }): Promise<boolean> {
@@ -479,14 +481,24 @@ export async function syncData(data: { id: SyncProviderId; churchId: string; tea
 
     async function uploadLocalData(): Promise<{ success: boolean; error?: string }> {
         let success = false
+        let reason = ""
         try {
             const zipPath = await compressUserData()
-            if (zipPath) success = await provider!.uploadData(data.teamId, zipPath)
-        } catch (err) {
+            if (!zipPath) {
+                reason = "Failed to compress data"
+            } else {
+                success = await provider!.uploadData(data.teamId, zipPath)
+                if (!success && "lastUploadError" in provider! && provider.lastUploadError) reason = provider.lastUploadError
+            }
+        } catch (err: any) {
             console.error("Could not upload data to cloud:", err)
+            reason = err?.message || ""
         }
 
-        if (!success) return { success, error: "Could not upload your data to the cloud. Please try again." }
+        if (!success) {
+            const detail = reason ? ` (${reason})` : ""
+            return { success, error: `Could not upload your data to the cloud${detail}. Please try again.` }
+        }
         return { success }
     }
 
