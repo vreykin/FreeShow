@@ -2,14 +2,19 @@
 // Options for electron windows
 // https://www.electronjs.org/docs/latest/api/browser-window
 
-import type { BrowserWindowConstructorOptions } from "electron"
+import { app, type BrowserWindowConstructorOptions } from "electron"
 import { join } from "path"
 import { isMac, isProd } from ".."
+
+// SGC Songs: a relative "public/icon.png" is read from the working folder, not the app, so in the
+// installed app it was never found and Windows showed the .exe's icon instead. The .ico holds
+// every size the Windows taskbar uses.
+const windowIcon = join(app.getAppPath(), "public", process.platform === "win32" ? "icon.ico" : "icon.png")
 
 export const loadingOptions: BrowserWindowConstructorOptions = {
     width: 500,
     height: 280,
-    icon: "public/icon.png",
+    icon: windowIcon,
     transparent: true,
     alwaysOnTop: true,
     resizable: false,
@@ -21,7 +26,7 @@ export const loadingOptions: BrowserWindowConstructorOptions = {
 }
 
 export const mainOptions: BrowserWindowConstructorOptions = {
-    icon: "public/icon.png",
+    icon: windowIcon,
     backgroundColor: "#242832",
     titleBarStyle: isMac ? "hidden" : "default",
     trafficLightPosition: { x: 10, y: 12 }, // mac buttons
@@ -40,7 +45,7 @@ export const mainOptions: BrowserWindowConstructorOptions = {
 }
 
 export const outputOptions: BrowserWindowConstructorOptions = {
-    icon: "public/icon.png",
+    icon: windowIcon,
     backgroundColor: "#000000",
     transparent: true,
     show: false,

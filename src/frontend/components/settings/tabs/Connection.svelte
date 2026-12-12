@@ -20,6 +20,7 @@
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
     import Tip from "../../main/Tip.svelte"
     import { stopPcoPlanChangeWatcher } from "../../../utils/pcoPlanSync"
+    import HidClickers from "./HidClickers.svelte"
 
     let ip = "localhost"
 
@@ -223,6 +224,9 @@
     let obsPort = $obsData.port || 4455
     $: if (obsIP || obsPort) obsData.update((d) => ({ ...d, ip: obsIP, port: obsPort }))
 </script>
+
+<!-- SGC Songs: presentation clickers first, it's the connection used every service -->
+<HidClickers />
 
 {#each servers as server}
     {@const disabled = server.id === "companion" ? $serverData?.companion?.enabled !== true : server.enabledByDefault ? $disabledServers[server.id] === true : $disabledServers[server.id] !== false}

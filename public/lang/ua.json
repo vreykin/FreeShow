@@ -1002,5 +1002,18 @@
         "words": "Слова",
         "template": "Шаблон",
         "category": "Категорія"
+    },
+    "sgc": {
+        "schedules": "Розклади",
+        "today": "Сьогодні",
+        "upcoming": "Майбутні",
+        "previous": "Минулі",
+        "coordinator": "Ведучий",
+        "scheduled_by": "Склав(ла)",
+        "songs": "пісень",
+        "no_songs": "Поки немає пісень",
+        "show_all": "Показати всі",
+        "show_less": "Згорнути",
+        "other_projects": "Інші проєкти"
     }
 }

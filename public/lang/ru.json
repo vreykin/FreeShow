@@ -1753,5 +1753,18 @@
         "translation_description_multiline": "Добавляет все языки в одно текстовое поле, чередуя строки (как в Songbeamer).",
         "translation_description_textboxes": "Добавляет каждый язык как отдельное текстовое поле на слайд.",
         "translation_description_layouts": "Создаёт уникальный набор слайдов и макет для каждого языка."
+    },
+    "sgc": {
+        "schedules": "Расписания",
+        "today": "Сегодня",
+        "upcoming": "Предстоящие",
+        "previous": "Прошедшие",
+        "coordinator": "Ведущий",
+        "scheduled_by": "Составил(а)",
+        "songs": "песен",
+        "no_songs": "Пока нет песен",
+        "show_all": "Показать все",
+        "show_less": "Свернуть",
+        "other_projects": "Другие проекты"
     }
 }

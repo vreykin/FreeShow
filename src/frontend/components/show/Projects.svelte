@@ -26,6 +26,7 @@
     import { getRecentlyUsedProjects, isProjectLinked, openProject } from "./project"
     import ProjectContentList from "./ProjectContentList.svelte"
     import ProjectList from "./ProjectList.svelte"
+    import ScheduleCards from "./ScheduleCards.svelte"
 
     let tree: Tree[] = []
 
@@ -41,9 +42,16 @@
         .filter(([id, a]) => !a.deleted && profile[id] !== "none")
         .map(([id, folder]) => ({ ...folder, id, type: "folder" as const }))
     $: p = Object.entries($projects)
-        .filter(([_, a]) => !a.deleted)
+        .filter(([_, a]) => !a.deleted && !isScheduled(a))
         .map(([id, project]) => ({ ...project, parent: $folders[project.parent] ? project.parent : "/", id, shows: [] as any }))
     $: templates = sortByName(keysToID($projectTemplates)).filter((a) => !a.deleted)
+
+    // SGC Songs: services scheduled on sgcsongs.com have a date, they are shown as cards
+    // (ScheduleCards) instead of in the folder list
+    const isScheduled = (a) => typeof a?.dateIso === "string" && /^\d{4}-\d{2}-\d{2}$/.test(a.dateIso)
+    $: scheduled = Object.entries($projects)
+        .filter(([_, a]) => !a.deleted && isScheduled(a))
+        .map(([id, a]) => ({ id, name: a.name, dateIso: a.dateIso, time: a.time, leader: a.leader, ownerName: a.ownerName, theme: a.theme, songs: (a.shows || []).filter((s) => (s.type || "show") === "show").length }))
 
     $: {
         let sortType = $sorted.projects?.type || "name"
@@ -535,7 +543,10 @@
         <div id="projectsArea" class:float={!templates.length} class="list projects {readOnly ? '' : 'context #projects'}">
             <Autoscroll offset={listOffset} bind:scrollElem={listScrollElem} timeout={150} smoothTimeout={0}>
                 <DropArea id="projects">
-                    <ProjectList {tree} {readOnly} />
+                    <ScheduleCards {scheduled} {readOnly} />
+                    {#if !scheduled.length || tree.length}
+                        <ProjectList {tree} {readOnly} />
+                    {/if}
                 </DropArea>
             </Autoscroll>
 

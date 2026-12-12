@@ -19,6 +19,12 @@ export interface Project {
     sectionsLocked?: boolean // if true, sections cannot be edited or removed
     sourcePath?: string // used to save directly to file import location
     origin?: string // provider origin e.g. "pco" | "churchApps"
+    // SGC Songs: a service scheduled on sgcsongs.com
+    dateIso?: string // YYYY-MM-DD
+    time?: string // HH:MM
+    leader?: string // coordinator
+    ownerName?: string // who scheduled it
+    theme?: string
 }
 
 export interface ProjectShowRef extends ShowRef {

@@ -1855,5 +1855,18 @@
         "confidence_highest": "If confident",
         "confidence_high": "If high confidence",
         "confidence_medium": "If medium confidence"
+    },
+    "sgc": {
+        "schedules": "Schedules",
+        "today": "Today",
+        "upcoming": "Upcoming",
+        "previous": "Previous",
+        "coordinator": "Coordinator",
+        "scheduled_by": "Scheduled by",
+        "songs": "songs",
+        "no_songs": "No songs yet",
+        "show_all": "Show all",
+        "show_less": "Show less",
+        "other_projects": "Other projects"
     }
 }
