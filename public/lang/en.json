@@ -1867,6 +1867,9 @@
         "no_songs": "No songs yet",
         "show_all": "Show all",
         "show_less": "Show less",
-        "other_projects": "Other projects"
+        "other_projects": "Other projects",
+        "pinned": "Pinned",
+        "pin": "Pin",
+        "unpin": "Unpin"
     }
 }
