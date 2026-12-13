@@ -7,6 +7,14 @@ import { runAction } from "./actions"
 
 const activePaths = new Set<string>()
 
+// SGC Songs: a clicker should behave like the arrow keys, so a live scripture moves
+// verse by verse and a song steps slides. Clicker buttons made before this used
+// the slide-only triggers, so those run as the universal ones.
+const UNIVERSAL_TRIGGERS: Record<string, string> = { next_slide: "universal_next", previous_slide: "universal_previous" }
+export function toUniversalTriggers(triggers: string[] = []) {
+    return triggers.map((id) => UNIVERSAL_TRIGGERS[id] || id)
+}
+
 export function hidInListen() {
     const required = new Set(
         Object.values(get(actions))
@@ -44,6 +52,6 @@ export function receivedHid(msg: { path?: string; data: number[] } | number[]) {
         const matches = action.hid.data.length === data.length && action.hid.data.every((v, i) => v === data[i])
         if (!matches) return
 
-        runAction({ ...action, id: actionId }, { source: "hid" })
+        runAction({ ...action, id: actionId, triggers: toUniversalTriggers(action.triggers) }, { source: "hid" })
     })
 }

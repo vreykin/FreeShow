@@ -6,7 +6,7 @@
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain } from "../../../IPC/main"
     import { actions, activePopup, popupData } from "../../../stores"
-    import { hidInListen } from "../../actions/hid"
+    import { hidInListen, toUniversalTriggers } from "../../actions/hid"
     import { uid } from "uid"
     import Icon from "../../helpers/Icon.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
@@ -21,7 +21,24 @@
         devices = (await requestMain(Main.GET_HID_DEVICES)) || []
         loadingDevices = false
     }
-    onMount(loadDevices)
+    onMount(() => {
+        loadDevices()
+        upgradeOldButtons()
+    })
+
+    // older clicker buttons used "Next slide"/"Previous slide"; switch them to the universal triggers so the editor shows what runs
+    function upgradeOldButtons() {
+        const old = Object.entries($actions).filter(([, a]) => a.customActivation === "hid_input" && (a.triggers || []).some((t) => toUniversalTriggers([t])[0] !== t))
+        if (!old.length) return
+        actions.update((a) => {
+            old.forEach(([id]) => {
+                a[id].triggers = toUniversalTriggers(a[id].triggers)
+                if (a[id].name === "Clicker: Next slide") a[id].name = "Clicker: Next"
+                if (a[id].name === "Clicker: Previous slide") a[id].name = "Clicker: Previous"
+            })
+            return a
+        })
+    }
 
     $: clickerActions = Object.entries($actions)
         .filter(([, a]) => a.customActivation === "hid_input")
@@ -101,11 +118,11 @@
     {/if}
 
     <div class="buttons">
-        {#if !clickerActions.some((a) => a.triggers?.[0] === "next_slide")}
-            <MaterialButton variant="outlined" icon="next" on:click={() => addClickerButton("Clicker: Next slide", "next_slide")}>Next slide button</MaterialButton>
+        {#if !clickerActions.some((a) => toUniversalTriggers(a.triggers)[0] === "universal_next")}
+            <MaterialButton variant="outlined" icon="next" on:click={() => addClickerButton("Clicker: Next", "universal_next")}>Next button</MaterialButton>
         {/if}
-        {#if !clickerActions.some((a) => a.triggers?.[0] === "previous_slide")}
-            <MaterialButton variant="outlined" icon="previous" on:click={() => addClickerButton("Clicker: Previous slide", "previous_slide")}>Previous slide button</MaterialButton>
+        {#if !clickerActions.some((a) => toUniversalTriggers(a.triggers)[0] === "universal_previous")}
+            <MaterialButton variant="outlined" icon="previous" on:click={() => addClickerButton("Clicker: Previous", "universal_previous")}>Previous button</MaterialButton>
         {/if}
         <MaterialButton variant="outlined" icon="add" on:click={() => addClickerButton("Clicker button")}>Other action</MaterialButton>
         <MaterialButton icon="refresh" title="Refresh devices" on:click={loadDevices} />
