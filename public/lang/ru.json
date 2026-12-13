@@ -879,7 +879,9 @@
         "activate_show_opened": "Активировать при открытии шоу",
         "activate_audio_playlist_ended": "Активировать по завершении аудиоплейлиста",
         "mark_played": "Отметить как воспроизведённое",
-        "mark_not_played": "Отметить как не воспроизведённое"
+        "mark_not_played": "Отметить как не воспроизведённое",
+        "activate_overlay_starting": "Активировать при запуске оверлея",
+        "activate_overlay_ending": "Активировать при завершении оверлея"
     },
     "conditions": {
         "show_item": "Показывать элемент, если",

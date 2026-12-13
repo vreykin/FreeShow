@@ -9,7 +9,9 @@ import { isMac, isProd } from ".."
 // SGC Songs: a relative "public/icon.png" is read from the working folder, not the app, so in the
 // installed app it was never found and Windows showed the .exe's icon instead. The .ico holds
 // every size the Windows taskbar uses.
-const windowIcon = join(app.getAppPath(), "public", process.platform === "win32" ? "icon.ico" : "icon.png")
+const iconFile = process.platform === "win32" ? "icon.ico" : "icon.png"
+// (app.getAppPath is missing when electron is mocked in tests)
+const windowIcon = typeof app?.getAppPath === "function" ? join(app.getAppPath(), "public", iconFile) : join("public", iconFile)
 
 export const loadingOptions: BrowserWindowConstructorOptions = {
     width: 500,

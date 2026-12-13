@@ -504,7 +504,9 @@
         "index_select_project_show": "Виберіть елемент проекту за індексом",
         "index_select_slide": "Виберіть слайд за індексом",
         "start_recording": "Почати запис",
-        "stop_recording": "Зупинити запис"
+        "stop_recording": "Зупинити запис",
+        "activate_overlay_starting": "Активувати під час запуску оверлею",
+        "activate_overlay_ending": "Активувати після завершення оверлею"
     },
     "animate": {
         "change": "Змінити",

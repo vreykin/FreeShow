@@ -382,6 +382,14 @@
             name: "items.timer",
             list: () => sortByName(keysToID($timers)).map(({ id, name }) => ({ value: id, label: name }))
         },
+        overlay_start: {
+            name: "tabs.overlays",
+            list: () => sortByName(keysToID($overlays)).map(({ id, name }) => ({ value: id, label: name }))
+        },
+        overlay_end: {
+            name: "tabs.overlays",
+            list: () => sortByName(keysToID($overlays)).map(({ id, name }) => ({ value: id, label: name }))
+        },
         group_start: {
             name: "actions.choose_group",
             list: () => sortByName(keysToID($groups)).map((a) => ({ value: a.id, label: a.default ? translateText("groups." + a.name) : a.name }))
@@ -548,7 +556,7 @@
                 />
 
                 <div slot="menu">
-                    {#if ["timer_end", "timer_start", "group_start"].includes(customActivation)}
+                    {#if ["timer_end", "timer_start", "group_start", "overlay_start", "overlay_end"].includes(customActivation)}
                         <MaterialDropdown label={specificActivations[customActivation]?.name} options={getSpecificActivation(customActivation)} value={specificActivation} on:change={(e) => updateValue("specificActivation", `${customActivation}__${e.detail}`)} />
                     {:else if customActivation === "midi_signal_received"}
                         <MidiValues value={clone(action.midi || actionMidi)} firstActionId={action.triggers?.[0]} on:change={(e) => updateValue("midi", e)} simple />

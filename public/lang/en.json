@@ -940,7 +940,9 @@
         "activate_on_hid_input": "Activate on HID input",
         "mark_played": "Mark as played",
         "mark_not_played": "Mark as not played",
-        "unmark_all_as_played": "Reset all mark as played"
+        "unmark_all_as_played": "Reset all mark as played",
+        "activate_overlay_starting": "Activate when overlay is starting",
+        "activate_overlay_ending": "Activate when overlay is ending"
     },
     "conditions": {
         "show_item": "Show item if",

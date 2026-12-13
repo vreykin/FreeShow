@@ -3,6 +3,7 @@ import { OUTPUT, REMOTE, STAGE } from "../../types/Channels"
 import { AudioPlayer } from "../audio/audioPlayer"
 import { midiInListen } from "../components/actions/midi"
 import { hidInListen } from "../components/actions/hid"
+import { checkOverlayActivations } from "../components/actions/overlayActivation"
 import { getAllActiveOutputIds, getAllNormalOutputs, updateSyncedOutputs } from "../components/helpers/output"
 import { loadShows } from "../components/helpers/setShow"
 import { getShowCacheId, syncCachedShows, updateCachedShow, updateCachedShows, updateShowsList } from "../components/helpers/show"
@@ -191,6 +192,9 @@ export function storeSubscriber() {
     })
 
     outputs.subscribe(async (data) => {
+        // before the throttle below, so an overlay shown and cleared quickly still fires both
+        checkOverlayActivations(data)
+
         // wait in case multiple slide layers get activated right after each other - to reduce the amount of updates
         if (await hasNewerUpdate("LISTENER_OUTPUTS", 1)) return
         // having more is probably better, but breaks some things including slide timeline updates
