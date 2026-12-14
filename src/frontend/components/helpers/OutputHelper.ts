@@ -19,14 +19,22 @@ type Options = { isSpace: boolean; slideLayers: boolean; playNext: boolean }
 
 let lastAdvanceTime = 0
 let lastAdvanceSource = ""
-const ADVANCE_DEBOUNCE_DIFF_SOURCE_MS = 80
+// SGC Songs: a clicker press arrives twice when SGC Songs is focused, once as its key and once as the clicker
+// action, and the clicker copy comes through a helper process so it can lag the key by well over 80 ms.
+const ADVANCE_DEBOUNCE_DIFF_SOURCE_MS = 250
+
+// one press from two sources (key + clicker/action) should only move the output once, slides or scripture verses
+export function claimNavigation(source: string): boolean {
+    const now = Date.now()
+    if (lastAdvanceSource && lastAdvanceSource !== source && now - lastAdvanceTime < ADVANCE_DEBOUNCE_DIFF_SOURCE_MS) return false
+    lastAdvanceTime = now
+    lastAdvanceSource = source
+    return true
+}
 
 export class OutputHelper {
     static advanceOutputs(e: KeyboardEvent | "next" | "previous" = "next", source = typeof e === "string" ? "action" : "key") {
-        const now = Date.now()
-        if (lastAdvanceSource && lastAdvanceSource !== source && now - lastAdvanceTime < ADVANCE_DEBOUNCE_DIFF_SOURCE_MS) return
-        lastAdvanceTime = now
-        lastAdvanceSource = source
+        if (!claimNavigation(source)) return
 
         getAllActiveOutputIds().forEach((id) => {
             if (typeof e === "string") this.advanceOutput(id, e === "next" ? "ArrowRight" : "ArrowLeft")

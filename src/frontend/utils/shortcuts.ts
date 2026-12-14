@@ -13,7 +13,7 @@ import { copy, cut, deleteAction, duplicate, paste, selectAll } from "../compone
 import { history, redo, undo } from "../components/helpers/history"
 import { getExtension, getMedia, getMediaLayerType, getMediaStyle, getMediaType } from "../components/helpers/media"
 import { getFirstActiveOutput, refreshOut, setOutput, startFolderTimer, toggleOutputs } from "../components/helpers/output"
-import { OutputHelper } from "../components/helpers/OutputHelper"
+import { claimNavigation, OutputHelper } from "../components/helpers/OutputHelper"
 import { VideoPlayer } from "../components/media/video/videoPlayer"
 import { clearAll, clearBackground, clearSlide } from "../components/output/clear"
 import { getRecentlyUsedProjects, openProject } from "../components/show/project"
@@ -411,7 +411,7 @@ export const previewShortcuts = {
         // between verses instead of advancing slides. anything else (a show
         // playing, or nothing displayed) falls through to normal slide nav.
         if (outputIsScripture()) {
-            moveOutputScripture(false)
+            if (claimNavigation("key")) moveOutputScripture(false)
             return
         }
 
@@ -422,7 +422,7 @@ export const previewShortcuts = {
         if (!e.preview && (get(activeEdit).items.length || get(activeStage).items.length)) return
 
         if (outputIsScripture()) {
-            moveOutputScripture(true)
+            if (claimNavigation("key")) moveOutputScripture(true)
             return
         }
 
@@ -433,12 +433,21 @@ export const previewShortcuts = {
         if (presentationControllersKeysDisabled()) return
 
         e.preventDefault()
+        // clickers send Page Down: step verses like the arrows when a scripture is live
+        if (outputIsScripture()) {
+            if (claimNavigation("key")) moveOutputScripture(false)
+            return
+        }
         OutputHelper.advanceOutputs(e)
     },
     PageUp: (e: KeyboardEvent) => {
         if (presentationControllersKeysDisabled()) return
 
         e.preventDefault()
+        if (outputIsScripture()) {
+            if (claimNavigation("key")) moveOutputScripture(true)
+            return
+        }
         OutputHelper.advanceOutputs(e)
     },
     Home: (e: KeyboardEvent) => {

@@ -44,6 +44,8 @@ export function receivedHid(msg: { path?: string; data: number[] } | number[]) {
     const data: number[] = Array.isArray(msg) ? msg : (msg as any)?.data || []
     if (!data.length) return
 
+    // two clicker buttons saved for the same press (e.g. an older "Next slide" one and the new "Next" one) run once
+    const ran = new Set<string>()
     Object.entries(get(actions)).forEach(([actionId, action]: [string, Action]) => {
         if (action.customActivation !== "hid_input" || action.enabled === false) return
         if (!action.hid?.device || !action.hid?.data?.length) return
@@ -52,6 +54,11 @@ export function receivedHid(msg: { path?: string; data: number[] } | number[]) {
         const matches = action.hid.data.length === data.length && action.hid.data.every((v, i) => v === data[i])
         if (!matches) return
 
-        runAction({ ...action, id: actionId, triggers: toUniversalTriggers(action.triggers) }, { source: "hid" })
+        const triggers = toUniversalTriggers(action.triggers)
+        const signature = JSON.stringify([triggers, action.actionValues || {}])
+        if (ran.has(signature)) return
+        ran.add(signature)
+
+        runAction({ ...action, id: actionId, triggers }, { source: "hid" })
     })
 }

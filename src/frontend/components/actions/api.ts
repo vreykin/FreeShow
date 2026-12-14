@@ -21,7 +21,7 @@ import { getInteraction, startInteraction, stopInteraction } from "../drawer/pag
 import { pauseAllTimers } from "../drawer/timers/timers"
 import { getSlideThumbnail, getThumbnail } from "../helpers/media"
 import { changeStageOutputLayout, setOutput, startCamera, startRtmpStreaming, startScene, startScreen, startStreaming, stopRtmpStreaming, stopStreaming, toggleOutputs } from "../helpers/output"
-import { OutputHelper } from "../helpers/OutputHelper"
+import { claimNavigation, OutputHelper } from "../helpers/OutputHelper"
 import { changeOutputStyle, playSlideTimers, randomSlide, replaceDynamicValues, selectProjectShow, sendMidi, startShow } from "../helpers/showActions"
 import { startTimerById, startTimerByName, stopTimers } from "../helpers/timerTick"
 import { clearAll, clearBackground, clearDrawing, clearOverlay, clearOverlays, clearScene, clearSlide, clearTimers, restoreOutput } from "../output/clear"
@@ -246,8 +246,8 @@ export const API_ACTIONS = {
     next_slide: (_data?: any, { source }: { source?: string } = {}) => OutputHelper.advanceOutputs("next", source), // BC
     previous_slide: (_data?: any, { source }: { source?: string } = {}) => OutputHelper.advanceOutputs("previous", source), // BC
     // acts as next/previous slide by default, but navigates verses when a scripture is live in the output
-    universal_next: (_data?: any, { source }: { source?: string } = {}) => (outputIsScripture() ? moveOutputScripture(false) : OutputHelper.advanceOutputs("next", source)),
-    universal_previous: (_data?: any, { source }: { source?: string } = {}) => (outputIsScripture() ? moveOutputScripture(true) : OutputHelper.advanceOutputs("previous", source)),
+    universal_next: (_data?: any, { source }: { source?: string } = {}) => (outputIsScripture() ? (claimNavigation(source || "action") ? moveOutputScripture(false) : null) : OutputHelper.advanceOutputs("next", source || "action")),
+    universal_previous: (_data?: any, { source }: { source?: string } = {}) => (outputIsScripture() ? (claimNavigation(source || "action") ? moveOutputScripture(true) : null) : OutputHelper.advanceOutputs("previous", source || "action")),
     random_slide: () => randomSlide(),
     index_select_slide: (data: API_slide_index) => selectSlideByIndex(data), // BC
     name_select_slide: (data: API_strval) => selectSlideByName(data.value), // BC

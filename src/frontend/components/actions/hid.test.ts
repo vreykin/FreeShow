@@ -46,4 +46,21 @@ describe("HID clicker triggers", () => {
     receivedHid({ path: "other", data: [1, 2] });
     expect(runAction).not.toHaveBeenCalled();
   });
+  it("runs one press once when an old and a new clicker button match it", () => {
+    actions.set({
+      old: { name: "Clicker", triggers: ["next_slide"], customActivation: "hid_input", hid: { device: "dev", data: [1, 2] } },
+      new: { name: "Clicker: Next", triggers: ["universal_next"], customActivation: "hid_input", hid: { device: "dev", data: [1, 2] } },
+    } as any);
+    receivedHid({ path: "dev", data: [1, 2] });
+    expect(runAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("still runs different buttons on the same press", () => {
+    actions.set({
+      a: { name: "Next", triggers: ["universal_next"], customActivation: "hid_input", hid: { device: "dev", data: [1, 2] } },
+      b: { name: "Clear", triggers: ["clear_all"], customActivation: "hid_input", hid: { device: "dev", data: [1, 2] } },
+    } as any);
+    receivedHid({ path: "dev", data: [1, 2] });
+    expect(runAction).toHaveBeenCalledTimes(2);
+  });
 });
