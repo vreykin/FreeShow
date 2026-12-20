@@ -94,6 +94,7 @@ export interface Slide {
     locked?: boolean // lock slide group to prevent changes
     settings: {
         template?: string
+        lockTemplate?: boolean // SGC Songs: every output uses this slide's template, ignoring style templates
         background?: boolean
         color?: string
         backgroundImage?: string

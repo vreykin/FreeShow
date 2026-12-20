@@ -1757,6 +1757,7 @@
         "translation_description_layouts": "Создаёт уникальный набор слайдов и макет для каждого языка."
     },
     "sgc": {
+        "set_template": "Задать шаблон",
         "schedules": "Расписания",
         "today": "Сегодня",
         "upcoming": "Предстоящие",

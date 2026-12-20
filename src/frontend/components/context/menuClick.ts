@@ -830,6 +830,58 @@ const clickActions = {
         popupData.set({ id })
         activePopup.set("category_action")
     },
+    // SGC Songs: give the selected slides one template that every output uses, ignoring style templates
+    set_slide_template: (obj: ObjData) => {
+        if (obj.sel?.id !== "slide") return
+        const showId = get(activeShow)?.id
+        if (!showId) return
+
+        const layoutRef = getLayoutRef()
+        const includeChildren = get(slidesOptions).mode === "groups"
+        const slideIds = new Set<string>()
+        ;(obj.sel.data || []).forEach((b) => {
+            const ref = layoutRef[b?.index]
+            if (!ref?.id) return
+            slideIds.add(ref.id)
+            if (includeChildren && ref.type !== "child") (_show(showId).get("slides")?.[ref.id]?.children || []).forEach((id: string) => slideIds.add(id))
+        })
+        if (!slideIds.size) return
+
+        const firstSlide = _show(showId).get("slides")?.[[...slideIds][0]]
+        const active = firstSlide?.settings?.lockTemplate ? firstSlide.settings.template || "" : ""
+
+        popupData.set({ active, allowEmpty: true, trigger: (value: string) => setSlideTemplate(value) })
+        activePopup.set("select_template")
+
+        function setSlideTemplate(templateId: string) {
+            slideIds.forEach((slideId) => {
+                const slide = _show(showId).get("slides")?.[slideId]
+                if (!slide) return
+
+                const oldSettings = clone(slide.settings || {})
+                const newSettings = clone(oldSettings)
+                if (templateId) {
+                    newSettings.template = templateId
+                    newSettings.lockTemplate = true
+                } else {
+                    delete newSettings.template
+                    delete newSettings.lockTemplate
+                }
+
+                history({ id: "slideStyle", oldData: { style: oldSettings }, newData: { style: newSettings }, location: { page: "show", show: get(activeShow)!, slide: slideId } })
+            })
+
+            // restyle the slide text with the new template (or back to the show template when cleared)
+            let showTemplate = _show(showId).get("settings")?.template || ""
+            let createItems = false
+            const categoryTemplate = get(categories)[_show(showId).get("category") || ""]?.template || ""
+            if (categoryTemplate && get(templates)[categoryTemplate]) {
+                showTemplate = categoryTemplate
+                createItems = true
+            }
+            history({ id: "TEMPLATE", save: false, newData: { id: showTemplate, data: { createItems } }, location: { page: "show" } })
+        }
+    },
     category_template: (obj: ObjData) => {
         const id = obj.sel?.data[0]
         if (!id) return

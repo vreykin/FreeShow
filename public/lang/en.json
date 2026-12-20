@@ -1859,6 +1859,7 @@
         "confidence_medium": "If medium confidence"
     },
     "sgc": {
+        "set_template": "Set template",
         "schedules": "Schedules",
         "today": "Today",
         "upcoming": "Upcoming",

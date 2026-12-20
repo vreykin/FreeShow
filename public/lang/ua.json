@@ -1006,6 +1006,7 @@
         "category": "Категорія"
     },
     "sgc": {
+        "set_template": "Задати шаблон",
         "schedules": "Розклади",
         "today": "Сьогодні",
         "upcoming": "Майбутні",
