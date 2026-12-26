@@ -1006,6 +1006,7 @@
         "category": "Категорія"
     },
     "sgc": {
+        "ignore_style_template": "Ігнорувати шаблони стилів",
         "set_template": "Задати шаблон",
         "schedules": "Розклади",
         "today": "Сьогодні",

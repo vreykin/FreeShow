@@ -1915,14 +1915,14 @@ export function getOutputTransitions(slideData: SlideData | null, styleTransitio
     return clone(transitions)
 }
 
-// SGC Songs: a slide given its own template from Format > Set template keeps it on every output
+// SGC Songs: outputs skip their style template for slides set from Format > Set template or Ignore style templates
 export function slideKeepsOwnTemplate(outSlide: { id?: string; layout?: string; index?: number } | null) {
     if (!outSlide?.id || outSlide.id === "temp" || outSlide.id === "tempText") return false
     const layoutId = outSlide.layout || _show(outSlide.id).get("settings")?.activeLayout || ""
     const slideId = _show(outSlide.id).layouts([layoutId]).ref()[0]?.[outSlide.index ?? -1]?.id
     if (!slideId) return false
     const settings = _show(outSlide.id).get("slides")?.[slideId]?.settings
-    return !!(settings?.lockTemplate && settings.template)
+    return !!(settings?.ignoreStyleTemplate || (settings?.lockTemplate && settings.template))
 }
 
 export function getStyleTemplate(outSlide: OutSlide | null, currentStyle: Styles | undefined, slideDynamicValues?: { [key: string]: any }) {

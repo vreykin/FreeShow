@@ -832,55 +832,42 @@ const clickActions = {
     },
     // SGC Songs: give the selected slides one template that every output uses, ignoring style templates
     set_slide_template: (obj: ObjData) => {
-        if (obj.sel?.id !== "slide") return
         const showId = get(activeShow)?.id
-        if (!showId) return
+        const slideIds = getSelectedSlideIds(obj)
+        if (!showId || !slideIds.length) return
 
-        const layoutRef = getLayoutRef()
-        const includeChildren = get(slidesOptions).mode === "groups"
-        const slideIds = new Set<string>()
-        ;(obj.sel.data || []).forEach((b) => {
-            const ref = layoutRef[b?.index]
-            if (!ref?.id) return
-            slideIds.add(ref.id)
-            if (includeChildren && ref.type !== "child") (_show(showId).get("slides")?.[ref.id]?.children || []).forEach((id: string) => slideIds.add(id))
-        })
-        if (!slideIds.size) return
-
-        const firstSlide = _show(showId).get("slides")?.[[...slideIds][0]]
+        const firstSlide = _show(showId).get("slides")?.[slideIds[0]]
         const active = firstSlide?.settings?.lockTemplate ? firstSlide.settings.template || "" : ""
 
-        popupData.set({ active, allowEmpty: true, trigger: (value: string) => setSlideTemplate(value) })
-        activePopup.set("select_template")
-
-        function setSlideTemplate(templateId: string) {
-            slideIds.forEach((slideId) => {
-                const slide = _show(showId).get("slides")?.[slideId]
-                if (!slide) return
-
-                const oldSettings = clone(slide.settings || {})
-                const newSettings = clone(oldSettings)
-                if (templateId) {
-                    newSettings.template = templateId
-                    newSettings.lockTemplate = true
-                } else {
-                    delete newSettings.template
-                    delete newSettings.lockTemplate
-                }
-
-                history({ id: "slideStyle", oldData: { style: oldSettings }, newData: { style: newSettings }, location: { page: "show", show: get(activeShow)!, slide: slideId } })
-            })
-
-            // restyle the slide text with the new template (or back to the show template when cleared)
-            let showTemplate = _show(showId).get("settings")?.template || ""
-            let createItems = false
-            const categoryTemplate = get(categories)[_show(showId).get("category") || ""]?.template || ""
-            if (categoryTemplate && get(templates)[categoryTemplate]) {
-                showTemplate = categoryTemplate
-                createItems = true
+        popupData.set({
+            active,
+            allowEmpty: true,
+            trigger: (templateId: string) => {
+                updateSlideSettings(showId, slideIds, (settings) => {
+                    if (templateId) {
+                        settings.template = templateId
+                        settings.lockTemplate = true
+                    } else {
+                        delete settings.template
+                        delete settings.lockTemplate
+                    }
+                })
+                refreshShowTemplate(showId)
             }
-            history({ id: "TEMPLATE", save: false, newData: { id: showTemplate, data: { createItems } }, location: { page: "show" } })
-        }
+        })
+        activePopup.set("select_template")
+    },
+    // SGC Songs: outputs show the selected slides as they are, without their style templates
+    ignore_style_template: (obj: ObjData) => {
+        const showId = get(activeShow)?.id
+        const slideIds = getSelectedSlideIds(obj)
+        if (!showId || !slideIds.length) return
+
+        const ignore = !obj.enabled
+        updateSlideSettings(showId, slideIds, (settings) => {
+            if (ignore) settings.ignoreStyleTemplate = true
+            else delete settings.ignoreStyleTemplate
+        })
     },
     category_template: (obj: ObjData) => {
         const id = obj.sel?.data[0]
@@ -2620,4 +2607,45 @@ function sort(obj: ObjData, id: string) {
     })
 
     if (id === "shows") updateShowsList(get(shows))
+}
+
+// SGC Songs: the slides a slide right-click applies to (a group's child slides too in the groups view)
+function getSelectedSlideIds(obj: ObjData): string[] {
+    const showId = get(activeShow)?.id
+    if (obj.sel?.id !== "slide" || !showId) return []
+
+    const layoutRef = getLayoutRef()
+    const includeChildren = get(slidesOptions).mode === "groups"
+    const slideIds = new Set<string>()
+    ;(obj.sel.data || []).forEach((b) => {
+        const ref = layoutRef[b?.index]
+        if (!ref?.id) return
+        slideIds.add(ref.id)
+        if (includeChildren && ref.type !== "child") (_show(showId).get("slides")?.[ref.id]?.children || []).forEach((id: string) => slideIds.add(id))
+    })
+    return [...slideIds]
+}
+
+function updateSlideSettings(showId: string, slideIds: string[], change: (settings: any) => void) {
+    slideIds.forEach((slideId) => {
+        const slide = _show(showId).get("slides")?.[slideId]
+        if (!slide) return
+
+        const oldSettings = clone(slide.settings || {})
+        const newSettings = clone(oldSettings)
+        change(newSettings)
+        history({ id: "slideStyle", oldData: { style: oldSettings }, newData: { style: newSettings }, location: { page: "show", show: get(activeShow)!, slide: slideId } })
+    })
+}
+
+// restyle the slide text with its template (or the show template when it has none)
+function refreshShowTemplate(showId: string) {
+    let showTemplate = _show(showId).get("settings")?.template || ""
+    let createItems = false
+    const categoryTemplate = get(categories)[_show(showId).get("category") || ""]?.template || ""
+    if (categoryTemplate && get(templates)[categoryTemplate]) {
+        showTemplate = categoryTemplate
+        createItems = true
+    }
+    history({ id: "TEMPLATE", save: false, newData: { id: showTemplate, data: { createItems } }, location: { page: "show" } })
 }

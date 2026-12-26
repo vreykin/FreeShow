@@ -73,6 +73,13 @@
         if (!getLinkedItemStatus(Number(contextElem?.id?.slice(1)))[key]) hide = true
     }
 
+    // SGC Songs: the first slide a slide right-click applies to
+    function firstSelectedSlide() {
+        if ($selected.id !== "slide" || !$activeShow) return null
+        const slideId = getLayoutRef()[$selected.data[0]?.index]?.id
+        return slideId ? $showsCache[$activeShow.id]?.slides?.[slideId] || null : null
+    }
+
     const conditions = {
         // slide views
         view_grid: () => ($slidesOptions.mode === "grid" ? (enabled = true) : ""),
@@ -210,6 +217,12 @@
         },
         move_connections: () => {
             hide = $disabledServers.stage === true
+        },
+        set_slide_template: () => {
+            enabled = !!firstSelectedSlide()?.settings?.lockTemplate
+        },
+        ignore_style_template: () => {
+            enabled = !!firstSelectedSlide()?.settings?.ignoreStyleTemplate
         },
         slide_transition: () => {
             if ($selected.id === "slide" && $activeShow) {

@@ -95,6 +95,7 @@ export interface Slide {
     settings: {
         template?: string
         lockTemplate?: boolean // SGC Songs: every output uses this slide's template, ignoring style templates
+        ignoreStyleTemplate?: boolean // SGC Songs: outputs show the slide as it is, ignoring their style templates
         background?: boolean
         color?: string
         backgroundImage?: string
