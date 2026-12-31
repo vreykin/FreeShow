@@ -38,6 +38,20 @@ if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = "32"
 // check if app's in production or not
 export const isProd: boolean = process.env.NODE_ENV === "production" || !/[\\/]electron/.exec(process.execPath)
 
+// SGC Songs: only one copy can run. Opening it again brings the open window to the front instead
+// (two copies would fight over the outputs, the data files and the sync).
+if (isProd && !app.requestSingleInstanceLock()) {
+    console.info("SGC Songs is already open, showing that window instead")
+    app.exit(0)
+}
+app.on("second-instance", () => {
+    const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.isVisible())
+    if (!win) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+})
+
 // remove "Disabled webSecurity" console warning as it is only disabled in development
 if (!isProd) process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = "true"
 
