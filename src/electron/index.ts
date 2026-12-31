@@ -5,6 +5,8 @@ import type { Rectangle } from "electron"
 import { BrowserWindow, Menu, app, ipcMain, powerSaveBlocker, protocol, screen } from "electron"
 // must stay the first local import - see the file
 import "./utils/appDataFolder"
+// must come right after it - see the file
+import "./utils/singleInstance"
 import { AUDIO, BLACKMAGIC, CLOUD, EXPORT, MAIN, NDI, OMT, OUTPUT, STARTUP } from "../types/Channels"
 import { Main } from "../types/IPC/Main"
 import type { Dictionary } from "../types/Settings"
@@ -20,7 +22,7 @@ import { receiveNDI } from "./ndi/talk"
 import { receiveOMT } from "./omt/talk"
 import { RenderGroups } from "./output/helpers/RenderGroups"
 import { OutputHelper } from "./output/OutputHelper"
-import { callClose, exitApp, saveAndClose } from "./utils/close"
+import { callClose, exitApp, reopenIfClosing, saveAndClose } from "./utils/close"
 import { applyCommandLineSwitches } from "./utils/commandLineSwitches"
 import { applyGraphicsDeviceSelection, scheduleGpuHealthCheck } from "./utils/gpu"
 import { isDraggableAreaVisible, isWithinDisplayBounds, mainWindowInitialize, openDevTools, parseCommandLineArgs } from "./utils/init"
@@ -184,6 +186,18 @@ function requestHeaders() {
         callback({ requestHeaders: details.requestHeaders })
     })
 }
+
+// SGC Songs: the app was opened again while it's running
+app.on("second-instance", () => {
+    if (reopenIfClosing()) return
+
+    // the main window stays hidden until it has loaded
+    const window = isLoaded ? mainWindow : loadingWindow
+    if (!window || window.isDestroyed()) return
+    if (window.isMinimized()) window.restore()
+    window.show()
+    window.focus()
+})
 
 // ----- LOADING WINDOW -----
 

@@ -8,6 +8,7 @@ import type { ChatMessage, ChatResponse } from "../../types/Chat"
 import { ToMain } from "../../types/IPC/ToMain"
 import { requestToMain, sendToMain } from "../IPC/main"
 import { waitUntilValueIsDefined } from "./helpers"
+import { portFailed } from "./portWarning"
 
 const app = express()
 const servers: { [key: string]: http.Server | OSC } = {}
@@ -60,6 +61,7 @@ function startWebSocket(PORT: number) {
     })
 
     server.once("error", (err) => {
+        portFailed(PORT, err)
         if ((err as any).code === "EADDRINUSE") server.close()
     })
 
@@ -124,6 +126,7 @@ function startRestListener(PORT: number) {
     }))
 
     server.once("error", (err: any) => {
+        portFailed(PORT, err)
         if (err.code === "EADDRINUSE") server.close()
     })
 

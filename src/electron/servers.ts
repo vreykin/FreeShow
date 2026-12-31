@@ -12,6 +12,7 @@ import { publishPort, unpublishPorts } from "./data/bonjour"
 import { toApp } from "./index"
 import { OutputHelper } from "./output/OutputHelper"
 import { doesPathExist } from "./utils/files"
+import { portFailed } from "./utils/portWarning"
 
 type ServerName = "REMOTE" | "STAGE" | "CONTROLLER" | "OUTPUT_STREAM"
 interface ServerValues {
@@ -130,10 +131,8 @@ export async function startServers({ ports, max, disabled, data }: MainSendPaylo
 
         servers[id]!.server.listen(servers[id]!.port, onStarted)
         servers[id]!.server.once("error", (err: Error) => {
-            if ((err as any).code === "EADDRINUSE") {
-                servers[id]!.server.close()
-                console.error(`${id} server port ${servers[id]!.port} already in use`)
-            }
+            portFailed(servers[id]!.port, err)
+            if ((err as any).code === "EADDRINUSE") servers[id]!.server.close()
         })
 
         function onStarted() {

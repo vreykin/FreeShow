@@ -78,6 +78,19 @@ export async function exitApp() {
     }
 }
 
+// SGC Songs: opened again while it's still closing. This copy can't come back, so a new one starts once it's gone.
+let isReopening = false
+export function reopenIfClosing() {
+    if (!isExiting) return false
+    if (isReopening) return true
+    isReopening = true
+
+    app.relaunch()
+    // in case closing got stuck
+    setTimeout(() => app.exit(), 8000)
+    return true
+}
+
 export function closeMain() {
     dialogClose = true
     mainWindow?.close()
