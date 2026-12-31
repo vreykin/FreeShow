@@ -6,6 +6,7 @@ import type { TrimmedShows } from "../Show"
 export enum ToMain {
     ALERT = "ALERT",
     TOAST = "TOAST",
+    PORTS_FAILED = "PORTS_FAILED",
     MENU = "MENU",
     API = "API",
     SPELL_CHECK = "SPELL_CHECK",
@@ -46,6 +47,7 @@ export enum ToMain {
 export interface ToMainSendPayloads {
     [ToMain.ALERT]: string
     [ToMain.TOAST]: string
+    [ToMain.PORTS_FAILED]: number[]
     [ToMain.MENU]: string
     [ToMain.API]: { action: string; data?: any }
     [ToMain.SPELL_CHECK]: { misspelled: string; suggestions: string[] }

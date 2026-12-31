@@ -55,8 +55,14 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
-      - name: Upload installer (test build)
+      - name: Check that only one copy of the app runs (test build)
         if: ${{ !inputs.publish }}
+        shell: pwsh
+        timeout-minutes: 6
+        run: ./config/testing/one-copy.ps1
+
+      - name: Upload installer (test build)
+        if: ${{ !inputs.publish && !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: sgc-songs-installer

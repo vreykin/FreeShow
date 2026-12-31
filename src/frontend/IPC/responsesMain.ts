@@ -214,6 +214,14 @@ export const mainResponses: MainResponses = {
         activePopup.set("alert")
     },
     [ToMain.TOAST]: (a) => newToast(a),
+    [ToMain.PORTS_FAILED]: (ports) => {
+        const message = translateText("sgc.ports_failed", null, [ports.join(", ")])
+        // don't replace something the user is in the middle of
+        if (get(activePopup)) return newToast(message)
+
+        alertMessage.set(`<p>${message}</p>`)
+        activePopup.set("alert")
+    },
     // GPU health degradation notice (electron utils/gpu.ts, ~20s after start): verbose alert with what
     // happened, the implications, and concrete remediation. Composed here so every string is i18n'd.
     [ToMain.GPU_HEALTH]: (a) => {

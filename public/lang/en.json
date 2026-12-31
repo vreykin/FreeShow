@@ -1860,6 +1860,7 @@
         "confidence_medium": "If medium confidence"
     },
     "sgc": {
+        "ports_failed": "SGC Songs could not open these ports: $1. Companion, the phone remote or the stage display may not connect. Another program may be using them. Close it, then restart SGC Songs.",
         "ignore_style_template": "Ignore style templates",
         "set_template": "Set template",
         "schedules": "Schedules",
