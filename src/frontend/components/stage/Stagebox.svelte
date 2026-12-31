@@ -198,7 +198,7 @@
     // Exclude slide_text from Stagebox autosize - it uses Textbox's own autosize instead
     // Stagebox autosize is for SlideNotes, SlideProgress, VideoTime, etc.
     $: isAutoSized = item?.type === "text" ? (item.textFit || "none") !== "none" : item?.textFit !== "none"
-    $: autoSizeEnabled = item?.type === "current_output" || item?.type === "slide_text" ? false : isAutoSized
+    $: autoSizeEnabled = item?.type === "current_output" || item?.type === "stage_overlays" || item?.type === "slide_text" ? false : isAutoSized
 
     let alignElem
     let size = 100
@@ -352,7 +352,7 @@
         })
     }
 
-    $: contextId = item?.type === "text" ? "stage_text_item" : item?.type === "current_output" ? "stage_item_output" : "stage_item"
+    $: contextId = item?.type === "text" ? "stage_text_item" : item?.type === "current_output" || item?.type === "stage_overlays" ? "stage_item_output" : "stage_item"
 
     let conditionsUpdater = 0
     let updateTrigger = 0
@@ -481,6 +481,12 @@
                         <div class="label" style="position: absolute;top: unset;bottom: 10px;left: 50%;transform: translateX(-50%);pointer-events: none;font-size: 28px;background-color: rgba(0, 0, 0, 0.5);padding: 2px 6px;border-radius: 12px;height: 46px;width: 180px;display: flex;justify-content: center;align-items: center;">
                             <p>{$outputs[outputWindowId]?.name || $allOutputs[outputWindowId]?.name || ""}</p>
                         </div>
+                    {/if}
+                {:else if item.type === "stage_overlays"}
+                    <!-- SGC Songs: only the overlays (and underlays) live on the source output, without its slide or background -->
+                    {@const overlaysOutput = $outputs[outputWindowId] || $allOutputs[outputWindowId]}
+                    {#if overlaysOutput}
+                        <Output outputId={outputWindowId} outOverride={{ overlays: overlaysOutput.out?.overlays || [] }} transparent mirror style="width: 100%; height: 100%;" />
                     {/if}
                 {:else if item.type === "slide_text" || id.includes("slide")}
                     {#if (item.type ? item.includeMedia : !id.includes("_text")) && currentBackground}

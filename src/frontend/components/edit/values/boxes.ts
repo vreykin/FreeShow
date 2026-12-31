@@ -708,6 +708,14 @@ export const itemBoxes: Box2 = {
             }
         }
     },
+    stage_overlays: {
+        icon: "overlays",
+        sections: {
+            default: {
+                inputs: splitIntoRows([{ id: "currentOutput.source", type: "dropdown", value: "", values: { label: "show.source", options: "outputWindows", allowEmpty: true } }])
+            }
+        }
+    },
     current_output: {
         icon: "screen",
         sections: {

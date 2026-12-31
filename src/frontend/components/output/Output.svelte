@@ -35,6 +35,7 @@
     export let preview = false
     export let styleIdOverride = ""
     export let outOverride: OutData | null = null
+    export let transparent = false // SGC Songs: no background, e.g. overlays on a stage layout
 
     $: currentOutput = $outputs[outputId] || $allOutputs[outputId] || {}
 
@@ -333,7 +334,7 @@
     // a composited layer is drawn under the captured page, so it goes transparent; a mirror never does
     $: opaqueBackground = styleTemplate?.settings?.backgroundColor || currentSlide?.settings?.color || currentStyle?.background || slide?.settings?.backgroundColor || "black"
     $: layerUnder = !mirror && !!($compositedOutputs[outputId] || $mediaLayered[outputId])
-    $: backgroundColor = currentOutput?.transparent || layerUnder ? "transparent" : opaqueBackground
+    $: backgroundColor = transparent || currentOutput?.transparent || layerUnder ? "transparent" : opaqueBackground
     // the backdrop switches unfaded, so it never covers the video
     let layerSwitching = false
     let lastLayerUnder = false
@@ -405,7 +406,7 @@
     }
 </script>
 
-<Zoomed id={outputId} background={backgroundColor} checkered={(preview || mirror) && backgroundColor === "transparent"} backgroundDuration={layerSwitching || transitions.media?.type === "none" ? 0 : (transitions.media?.duration ?? 800)} align={alignPosition} center {style} {resolution} styleIdOverride={styleId} {mirror} {drawZoom} {cropping} bind:ratio>
+<Zoomed id={outputId} background={backgroundColor} checkered={(preview || mirror) && !transparent && backgroundColor === "transparent"} backgroundDuration={layerSwitching || transitions.media?.type === "none" ? 0 : (transitions.media?.duration ?? 800)} align={alignPosition} center {style} {resolution} styleIdOverride={styleId} {mirror} {drawZoom} {cropping} bind:ratio>
     <!-- always show style background (behind other backgrounds) -->
     {#if styleBackground && actualSlide?.type !== "pdf"}
         <Background data={styleBackgroundData} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} mirror />

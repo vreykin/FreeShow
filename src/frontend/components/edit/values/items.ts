@@ -84,7 +84,11 @@ export const stageItems: AddItemGroup[] = [
         ]
     },
     {
-        items: [{ id: "current_output", icon: "screen", label: "items.current_output" }]
+        items: [
+            { id: "current_output", icon: "screen", label: "items.current_output" },
+            // SGC Songs: the overlays live on an output, shown on a stage layout
+            { id: "stage_overlays", icon: "overlays", label: "items.stage_overlays" }
+        ]
     },
     {
         items: [
