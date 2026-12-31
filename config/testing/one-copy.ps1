@@ -7,17 +7,25 @@ $folder = "$env:APPDATA\FreeShow"
 New-Item -ItemType Directory -Force $folder | Out-Null
 '{"initialized":true,"serverData":{"companion":{"enabled":true}}}' | Set-Content "$folder\settings.json" -Encoding ascii
 
-function Copies { @(Get-CimInstance Win32_Process -Filter "Name='$name.exe'" | Where-Object { $_.CommandLine -notmatch '--type=' }) }
+# The app also starts its own exe with a script, as a helper for Spotify (spotify.ts). That isn't a second copy.
+function Copies {
+    $all = @(Get-CimInstance Win32_Process -Filter "Name='$name.exe'")
+    @($all | Where-Object { $_.CommandLine -notmatch '--type=|\.js' -and $_.ParentProcessId -notin $all.ProcessId })
+}
 function PortOwner { (Get-NetTCPConnection -State Listen -LocalPort 5505 -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess }
 function WaitFor($what, $seconds, $test) {
     $end = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $end) { if (& $test) { Write-Host "ok: $what"; return }; Start-Sleep -Milliseconds 500 }
     Write-Host "copies: $((Copies).ProcessId -join ', '); port 5505: $(PortOwner)"
+    Get-CimInstance Win32_Process -Filter "Name='$name.exe'" | ForEach-Object { Write-Host "$($_.ProcessId) from $($_.ParentProcessId): $($_.CommandLine)" }
     throw "failed: $what"
 }
 
 $first = Start-Process $exe -PassThru
 WaitFor "the first copy opens port 5505" 90 { (PortOwner) -eq $first.Id }
+
+Start-Sleep 5
+Get-CimInstance Win32_Process -Filter "Name='$name.exe'" | Where-Object { $_.CommandLine -notmatch '--type=' } | ForEach-Object { Write-Host "running before the second start: $($_.ProcessId) from $($_.ParentProcessId): $($_.CommandLine)" }
 
 $second = Start-Process $exe -PassThru
 WaitFor "a second copy stops by itself" 30 { $second.HasExited }
